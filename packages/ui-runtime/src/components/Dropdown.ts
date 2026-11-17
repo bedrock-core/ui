@@ -13,7 +13,6 @@ import {
 import { FormControlBase } from './Form/shared';
 import { MODAL_DROPDOWN_SLOT_TYPE } from '../core/fields';
 import { useMechanism } from '../hooks/useMechanism';
-import { useLiveField, type FieldChange } from './liveField';
 
 /**
  * Fixed option row height (px) — the RP `dropdown_option_radio` renders every row at this
@@ -37,13 +36,7 @@ const POPUP_PADDING = 1;
 /** Popup height cap: half the canonical screen — longer lists get the scrollbar. */
 const POPUP_MAX_HEIGHT = CANONICAL_SCREEN.height / 2;
 
-export interface DropdownProps extends Omit<FormControlBase, 'name'>, StateBackgroundProps {
-  /** Result key in a Form; optional on a live screen. */
-  name?: string;
-  /** Controlled option value on a live screen. */
-  value?: string;
-  /** Called with the selected Option.value on a live screen. */
-  onChange?: FieldChange<string>;
+export interface DropdownProps extends FormControlBase, StateBackgroundProps {
   /**
    * Initial selection as an option VALUE (matched against each `Option`'s `value`,
    * mapped to its index). Defaults to the first option. `onSubmit` reports the
@@ -106,7 +99,7 @@ export interface DropdownProps extends Omit<FormControlBase, 'name'>, StateBackg
  * row, so option styling is genuinely per-option (not read uniformly from the cell).
  */
 const nativeDropdown = ({
-  name, defaultValue, value: _value, onChange: _onChange,
+  name, defaultValue,
   backgroundHover, backgroundPressed, backgroundLocked, popupBackground,
   optionBackground, optionHover, optionSelected,
   optionFont, optionScale, optionAlign,
@@ -185,14 +178,12 @@ const nativeDropdown = ({
 };
 
 /**
- * A choice behind a popup, atomic on Form and live on Experimental_OreUI.
+ * A choice behind a popup inside a `<Form>`.
  */
 export const Dropdown: FunctionComponent<DropdownProps> = (props: DropdownProps): JSX.Element => {
-  const mechanism = useMechanism('Dropdown');
-  const element = nativeDropdown(props);
+  useMechanism('Dropdown');
 
-  // eslint-disable-next-line core-hooks/rules-of-hooks -- The host root is part of the fiber path, so this field's mechanism stays fixed while mounted.
-  return mechanism === 'change' ? useLiveField(element, props.defaultValue ?? '', props.value, props.onChange) : element;
+  return nativeDropdown(props);
 };
 
 /** Serializes a `modal-dropdown` into the native modal dropdown control. */

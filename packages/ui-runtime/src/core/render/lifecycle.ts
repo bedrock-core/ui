@@ -5,7 +5,11 @@ import { DefaultTranslations } from '../../data/Translation';
 import type { FunctionComponent, JSX } from '../../jsx';
 import { playerOwner } from '../fabric';
 import { present } from './present';
-import { compiledKeyOf, compiledSnapshotOf, compiledTitleOf } from './screens';
+import { compiledKeyOf, compiledSnapshotOf, compiledTitleOf, compiledRecordOf } from './screens';
+import { beginRenderRequest, closePresentation } from './presentation';
+import { presentVirtualContainer, virtualContainerDescriptor } from '../../hosts/chest/virtual/session';
+import { renderSession } from './notifications';
+import { virtualContainerApi } from '../../hosts/chest/virtual/api';
 import {
   beginPresentChain,
   consumeSwap,
@@ -23,7 +27,6 @@ import {
   triggerCleanup, noteSessionStart } from './session';
 import { buildTree, cleanupComponentTree } from './tree';
 import { UncompiledScreenError } from '../types';
-import { closeExperimentalOre, handoffExperimentalOre, updateExperimentalOre } from '../../hosts/ore/runtime';
 
 export interface RenderOptions {
   /**
@@ -46,8 +49,62 @@ export interface RenderOptions {
  *
  * Plain-data root props are copied to immutable session metadata so navigation
  * can reopen them. Props containing callbacks or model instances stay local.
+ *
+ * @returns Acceptance of the native presentation request. When a virtual
+ *   container must close first, resolves after closure and returns false if a
+ *   newer render or explicit close superseded this request.
  */
 export function render(
+  root: JSX.Element | FunctionComponent,
+  player: Player,
+  options: RenderOptions = {},
+): boolean | Promise<boolean> {
+  const record = compiledRecordOf(root);
+
+  if (compiledTitleOf(root) === undefined) {
+    // Preserve the synchronous validation and diagnostic of the form renderer.
+    renderForm(root, player, options);
+  }
+
+  if (record?.kind === 'virtual') {
+    virtualContainerApi();
+    virtualContainerDescriptor(record);
+  }
+
+  const isCurrent = beginRenderRequest(player.id);
+  const previousSession = renderSession(player.id)?.id;
+  const closing = closePresentation(player.id);
+
+  const show = (): boolean => {
+    if (!isCurrent() || player.isValid === false) { return false; }
+
+    if (record?.kind === 'virtual') {
+      triggerCleanup(playerOwner(player), true, 'released');
+
+      if (!isCurrent()) { return false; }
+
+      return presentVirtualContainer(root, player, record, isCurrent, options.debug);
+    }
+
+    renderForm(root, player, options);
+
+    return true;
+  };
+
+  if (closing !== undefined) {
+    if (renderSession(player.id)?.id === previousSession) { triggerCleanup(playerOwner(player), false, 'released'); }
+
+    return closing.then(show).catch((error: unknown): false => {
+      console.error(`[ui-runtime] cannot present the next screen: ${String(error)}`);
+
+      return false;
+    });
+  }
+
+  return show();
+}
+
+function renderForm(
   root: JSX.Element | FunctionComponent,
   player: Player,
   options: RenderOptions = {},
@@ -106,18 +163,11 @@ export function render(
       if (getSessionRoot(owner) !== rootElement) { return; }
 
       setBuildRunner(owner, () => {
-        const tree = buildTree(rootElement, owner, compiledTitle !== undefined);
-
-        updateExperimentalOre(player, tree);
+        buildTree(rootElement, owner, compiledTitle !== undefined);
       });
       requestSwap(owner);
 
-      // Ore destinations release the logical presentation while keeping the
-      // native form open. Other hosts release their native presentation.
-      if (shown.snapshot?.ore === undefined || !handoffExperimentalOre(player, shown.snapshot.ore)) {
-        closeExperimentalOre(player);
-        uiManager.closeAllForms(player);
-      }
+      uiManager.closeAllForms(player);
 
       return;
     }
@@ -136,9 +186,7 @@ export function render(
   if (getSessionRoot(owner) !== rootElement) { return; }
 
   setBuildRunner(owner, () => {
-    const tree = buildTree(rootElement, owner, compiledTitle !== undefined);
-
-    updateExperimentalOre(player, tree);
+    buildTree(rootElement, owner, compiledTitle !== undefined);
   });
 
   const token = beginPresentChain(owner);
@@ -186,7 +234,7 @@ export function render(
       return;
     }
 
-    present(player, tree, title, { snapshot: current.snapshot, debug: current.debug, rebuild: () => buildTree(rootNow, owner, true) })
+    present(player, tree, title, { snapshot: current.snapshot, debug: current.debug })
       .then((result) => {
         // Superseded or torn down while the form was up — this outcome is void.
         if (!isChainCurrent(owner, token)) {

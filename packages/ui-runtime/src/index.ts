@@ -8,7 +8,6 @@ export {
   CONTAINER_TYPE,
   Embed,
   Expect,
-  Experimental_OreUI,
   embedMarker,
   EmbedSlots,
   Form,
@@ -57,7 +56,6 @@ export type {
   EmbedProps,
   EmbedSlotsProps,
   ExpectProps,
-  ExperimentalOreUIProps,
   FlexDirection,
   FlexSize,
   FlexWrap,
@@ -134,7 +132,7 @@ export {
 export {
   compiledKeyOf, compiledScreens, screenForKey, registerStaticScreens, staticScreen, staticScreens,
   registerScreenMetadata, screenMetadata, screenMetadataFor, screenMetadataOf, isScreenMetadata, screenParametersError,
-  observeRenderLifecycle, renderSession, endRender, withActionMetadata, whyNotPlainData,
+  observeRenderLifecycle, renderSession, endRender, releaseRender, withActionMetadata, whyNotPlainData,
 } from './core';
 export type {
   ScreenMetadata, ScreenParameter, ScreenParameters, StaticScreenRecord,
@@ -163,6 +161,7 @@ export {
 } from './core';
 
 export { compiledValuesOf, showCompiledTitle } from './hosts/form/runtime';
+export type { CompiledContainer, CompiledScreen } from './core/render/screens';
 export { FLAG_OFF, FLAG_ON } from './hosts/form/contract';
 
 export type {

@@ -68,11 +68,19 @@ export const screenContainer = <N extends string = string>(
   slots: readonly SlotEntry[],
   items: ProtocolItems,
   watch?: Watch,
+): NamedContainer<N> => containerView(() => containerOf(host), slots, items, watch);
+
+/** Named author cells backed by a container supplied by the presentation host. */
+export const containerView = <N extends string = string>(
+  open: () => Container | undefined,
+  slots: readonly SlotEntry[],
+  items: ProtocolItems,
+  watch?: Watch,
 ): NamedContainer<N> => {
   const cells = ownCells(slots);
   const source: ContainerSource<N> = {
     names: namesOf<N>(cells),
-    open: () => containerOf(host),
+    open,
     size: () => cells.length,
     map: (_container: Container, index: number): number => cells[index]?.slot ?? -1,
     hidden: items.isOwned,

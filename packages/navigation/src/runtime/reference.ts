@@ -1,6 +1,6 @@
 import { system, type Player } from '@minecraft/server';
 import type { DisplayText } from '@bedrock-core/ui-runtime';
-import { endRender, renderSession, showCompiledTitle, staticScreen, staticScreens } from '@bedrock-core/ui-runtime';
+import { endRender, releaseRender, renderSession, showCompiledTitle, staticScreen, staticScreens } from '@bedrock-core/ui-runtime';
 import { currentLocation, noteShown, popHistory, pushHistory } from './history';
 import { navigate } from './navigate';
 
@@ -147,6 +147,14 @@ export async function presentReference(
   walks.set(player.id, walk);
 
   try {
+    const closing = releaseRender(player);
+
+    if (closing !== undefined) {
+      await closing;
+
+      if (walks.get(player.id) !== walk) { return 'handed-off'; }
+    }
+
     endRender(player, { reason: 'released' });
 
     if (!ownsForm()) { return 'handed-off'; }

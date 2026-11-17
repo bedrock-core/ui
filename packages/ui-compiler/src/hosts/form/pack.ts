@@ -36,7 +36,7 @@ export function buildFormPack(screens: readonly CompiledFormScreen[], addon: str
       : {
           testMetadata: {
             ...screen.testMetadata,
-            controls: screen.testMetadata.controls.map(control => ({ ...control, paths: control.paths.map(linker.path) })),
+            controls: screen.testMetadata.controls.map(control => ({ ...control, paths: control.paths.map(path => linker.path(path)) })),
           },
         },
   }));

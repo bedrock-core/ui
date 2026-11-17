@@ -2,7 +2,7 @@ import {
   type Entity, EntityComponentTypes, type Player, system, world,
 } from '@minecraft/server';
 import {
-  containerHandlers, containerHost, containerRoot, type ContainerHandlers, type ContainerHost,
+  containerHandlers, containerHost, containerRoot, type ContainerHandlers, type NativeContainerHost,
 } from '../../../components/Container';
 import type { ScreenHost } from '../../../core/events';
 import type { Owner } from '../../../core/fabric';
@@ -29,6 +29,7 @@ import { buttonSlots, reconcile, writeButtons } from './reconcile';
 import { hydrateState, persistState } from './store';
 import { type HostTarget, targetOf } from './target';
 import { screenContainer } from './view';
+import { watchProtocolItems } from './players';
 
 /**
  * Serving a compiled container screen.
@@ -77,7 +78,7 @@ export interface ContainerScreenConfig {
  */
 export interface ContainerScreen<N extends string = string> {
   /** What the screen's `<Container>` opens from: a custom entity, or a custom block. */
-  readonly host: ContainerHost;
+  readonly host: NativeContainerHost;
   /**
    * The screen's own cells on one host: the vanilla `Container` over the drawn
    * `<Slot>`s in document order, addressed by index or by the name the author
@@ -152,6 +153,10 @@ export function createContainerScreen<N extends string = string>(
     throw new ContainerScreenError(
       '`<Container>` needs `entity` or `block`: the type of the entity or the block the screen opens from.',
     );
+  }
+
+  if (host.kind === 'virtual') {
+    throw new ContainerScreenError('Show `<Container virtual>` with render(Screen, player).');
   }
 
   // The shape, once. A compiled screen cannot change it, so this numbers the
@@ -551,16 +556,7 @@ export function createContainerScreen<N extends string = string>(
     ? serveEntity(host.type, open, close)
     : serveBlock(host.type, open, close);
 
-  // A player who logs out while an output's guard is on their cursor carries
-  // it off with them, and by the time the close event fires they are gone and
-  // unreadable. The inventory is readable again the moment they are back, so
-  // that is when it is swept. The item's type is what makes this possible
-  // without remembering who held what.
-  const onSpawn = world.afterEvents.playerSpawn.subscribe((event) => {
-    if (event.initialSpawn) {
-      sweep(event.player, items);
-    }
-  });
+  const stopItems = watchProtocolItems(items);
 
   // A press drops the transport, and the drop event is the one place the
   // pressing player is named. It is heard after the poll within the same tick,
@@ -592,33 +588,10 @@ export function createContainerScreen<N extends string = string>(
     }
   });
 
-  // An item of ours that reaches the ground — every press drops one — is an
-  // item entity anyone could pick up. It is removed on the next tick: the
-  // drop event, which fires after this one, still reads it, and nobody can
-  // pick up an item that young.
-  const onItemSpawn = world.afterEvents.entitySpawn.subscribe((event) => {
-    const { entity } = event;
-
-    if (entity.typeId !== 'minecraft:item' || !entity.isValid) {
-      return;
-    }
-
-    const stack = entity.getComponent(EntityComponentTypes.Item)?.itemStack;
-
-    if (stack !== undefined && items.isOwned(stack)) {
-      system.run(() => {
-        if (entity.isValid) {
-          entity.remove();
-        }
-      });
-    }
-  });
-
   const detach = (): void => {
     detachHost();
-    world.afterEvents.playerSpawn.unsubscribe(onSpawn);
+    stopItems();
     world.afterEvents.entityItemDrop.unsubscribe(onDrop);
-    world.afterEvents.entitySpawn.unsubscribe(onItemSpawn);
 
     for (const session of [...sessions.values()]) {
       end(session);

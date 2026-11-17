@@ -1,11 +1,11 @@
 import { uiManager } from '@minecraft/server-ui';
-import { closeExperimentalOre } from '../../hosts/ore/runtime';
 import type { JSX } from '../../jsx';
 import { finishRenderSession, renderSession, startRenderSession, type RenderEndReason } from './notifications';
 import { compiledKeyOf } from './screens';
 import { getFibersForOwner, type Owner } from '../fabric';
 import type { CompiledSnapshot } from './screens';
 import { cleanupComponentTree } from './tree';
+import { closePresentation } from './presentation';
 
 /** Persisted hook values waiting for their fibers: by fiber id, then by slot index. */
 export type StateSeed = ReadonlyMap<string, ReadonlyMap<number, unknown>>;
@@ -359,7 +359,7 @@ export function triggerCleanup(owner: Owner, shouldClose: boolean = false, reaso
   try {
     // Release the native form before an ended observer can open its successor.
     if (owner.kind === 'player') {
-      closeExperimentalOre(owner.player);
+      if (shouldClose) { void closePresentation(owner.id); }
 
       if (shouldClose) { uiManager.closeAllForms(owner.player); }
     }

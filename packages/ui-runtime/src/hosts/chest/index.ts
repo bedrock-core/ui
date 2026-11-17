@@ -25,6 +25,7 @@ export { buildContainerTree } from './build';
 export {
   BLANK_ICON, BLOCK_SLOT_LIMIT, blockCapacityError, COLLECTION, IDENTITY, LAYOUT_PROPERTY, layoutKey,
   LOOK_LIMIT, MAX_LAYOUT, namespaceOf, protocolItemDefinitions, protocolItemId, SENTINEL_SLOTS, STATE_PROPERTY,
+  VIRTUAL_SLOT_LIMIT,
 } from './contract';
 export type { ProtocolItemDefinition, ProtocolRole } from './contract';
 export { createContainerScreen } from './runtime/session';

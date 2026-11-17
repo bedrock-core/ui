@@ -87,15 +87,8 @@ const checkRoot = (tree: JSX.Element): void => {
 };
 
 /**
- * A custom entity's or a custom block's chest screen: the layout compiled at
- * build time, and everything alive in it travelling through that host's own
- * container slots.
- *
- * It is the only host whose screens belong to something in the WORLD rather
- * than to a player — one layout serves every viewer, its state lives on the
- * entity or the block and outlives every one of them — and the only one that
- * offers real item cells, because it is the only screen with a container
- * behind it.
+ * A compiled container layout. World containers share entity/block state
+ * between viewers. Virtual containers own their state and cells per player.
  *
  * A press is an item transaction, and slot roles are enforced by undoing a
  * move on the next tick. Live text travels through a dedicated item's custom
@@ -105,7 +98,7 @@ export const CHEST: HostContract = {
   id: 'chest',
   label: 'container screen',
   root: CONTAINER_TYPE,
-  owners: ['entity', 'block', 'build'],
+  owners: ['player', 'entity', 'block', 'build'],
   canvas: CANONICAL_SCREEN,
   compiled: true,
   carriers: ['bool', 'int', 'text'],

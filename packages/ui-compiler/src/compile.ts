@@ -4,17 +4,17 @@
  * every compiled screen is built from the same results.
  */
 
-import type { FunctionComponent, JSX } from '@bedrock-core/ui-runtime';
+import type { CompiledScreen as RuntimeScreen, FunctionComponent, JSX } from '@bedrock-core/ui-runtime';
 import {
   allocate, BLOCK_SLOT_LIMIT, blockCapacityError, buildContainerTree, buildScreenOnce,
   BUTTON_TYPE, type ContainerHost, containerHost, containerRoot, ContainerScreenError, layoutKey, LOOK_LIMIT,
-  probeLiveness, textChannelsAt, type Probe, variantsAt, type VariantTable,
+  probeLiveness, shapeOf, textChannelsAt, type Probe, variantsAt, type VariantTable, VIRTUAL_SLOT_LIMIT, virtualCapacityError,
 } from '@bedrock-core/ui-runtime/compile';
 import {
   BACKDROP_DEFINITION, type FaceDocument, faceOf, facesNamespaceOf,
 } from './face';
 import { fill } from './fill';
-import { CHEST_EMIT, CHEST_HOST, type ChestHost, chestRouter, type ChestRouting } from './hosts/chest';
+import { CHEST_EMIT, CHEST_HOST, type ChestHost, chestRouter, type ChestRouting, VIRTUAL_COLLECTION } from './hosts/chest';
 import type { Allocation } from './ir';
 import type { Control, Document } from './jsonui';
 import { chestAddressing, toIr } from './toIr';
@@ -43,6 +43,8 @@ const DEFAULT_NAMESPACE = 'core_ui';
 
 /** Compiled container screen, shared faces and host data to link with buildUiPack. */
 export interface CompiledScreen {
+  /** Pass this record to registerCompiledScreen(component, registration) when loading a virtual screen's emitted pack. */
+  registration?: RuntimeScreen;
   testMetadata?: ScreenTestMetadata;
   name: string;
   /** The addon's namespace the screen was compiled under. */
@@ -51,7 +53,7 @@ export interface CompiledScreen {
   namespace: string;
   /** The key the router picks this layout by: derived from the namespace, so it is the same on every build. */
   layoutId: number;
-  /** What the screen's `<Container>` opens from: a custom entity, or a custom block. */
+  /** What opens the screen: a custom entity, a custom block or a native virtual container. */
   host: ContainerHost;
   /** The JSON UI document: `screen` (+ `backdrop` when the screen has a Background) and its shared definitions. */
   document: Document;
@@ -200,6 +202,10 @@ const checkCapacity = (host: ContainerHost, size: number, name: string): void =>
   if (host.kind === 'block' && size > BLOCK_SLOT_LIMIT) {
     throw blockCapacityError(name, size);
   }
+
+  if (host.kind === 'virtual' && size > VIRTUAL_SLOT_LIMIT) {
+    throw virtualCapacityError(name, size);
+  }
 };
 
 /**
@@ -261,7 +267,7 @@ export function compileScreen(
     ...testing === undefined ? {} : { onNode: testing.onNode },
     namespace,
     faces: facesNamespaceOf(addon),
-    collection: host.collection,
+    collection: screenHost.kind === 'virtual' ? VIRTUAL_COLLECTION : host.collection,
   });
   const face = faceOf(ir);
   const document = fill(face, CHEST_EMIT);
@@ -273,11 +279,31 @@ export function compileScreen(
     size: allocation.size,
   };
 
+  const layoutId = layoutKey(addon, spec.name);
+  const title = root.props.title;
+
+  if (screenHost.kind === 'virtual' && title !== undefined && typeof title !== 'string') {
+    throw new ContainerScreenError('A virtual container title must be a string.');
+  }
+
+  if (screenHost.kind === 'virtual' && typeof title === 'string' && new TextEncoder().encode(title).length > 256) {
+    throw new ContainerScreenError('A virtual container title cannot exceed 256 UTF-8 bytes.');
+  }
+
   return {
+    ...screenHost.kind !== 'virtual'
+      ? {}
+      : {
+          registration: {
+            key: `${addon}:${spec.name}`, kind: 'virtual', title: typeof title === 'string' ? title : '',
+            container: { namespace: addon, layoutId, size: allocation.size },
+            snapshot: { texts: probe.texts, looks: [...looks.values()], shape: shapeOf(tree), vis: [] },
+          },
+        },
     name: spec.name,
     addon,
     namespace,
-    layoutId: layoutKey(addon, spec.name),
+    layoutId,
     host: screenHost,
     document,
     ...testing === undefined ? {} : { testMetadata: testing.finish(tree, document, `${addon}:${spec.name}`, 'chest') },

@@ -6,15 +6,8 @@ import { resolveStateBackgrounds, withControl, type StateBackgroundProps } from 
 import { FormControlBase } from './Form/shared';
 import { MODAL_SLIDER_SLOT_TYPE } from '../core/fields';
 import { useMechanism } from '../hooks/useMechanism';
-import { useLiveField, type FieldChange } from './liveField';
 
-export interface SliderProps extends Omit<FormControlBase, 'name'>, StateBackgroundProps {
-  /** Result key in a Form; optional on a live screen. */
-  name?: string;
-  /** Controlled numeric value on a live screen. */
-  value?: number;
-  /** Called when a live slider changes. */
-  onChange?: FieldChange<number>;
+export interface SliderProps extends FormControlBase, StateBackgroundProps {
   /** Minimum selectable value. */
   min: number;
   /** Maximum selectable value. */
@@ -66,7 +59,7 @@ const DEFAULT_THUMB_HEIGHT = 16;
  * payload for the RP to position/style the native widget.
  */
 const nativeSlider = ({
-  name, min, max, step, defaultValue, value: _value, onChange: _onChange,
+  name, min, max, step, defaultValue,
   backgroundHover, backgroundPressed, backgroundLocked,
   progress, progressHover, thumb, thumbHover, thumbPressed, thumbLocked,
   trackHeight, thumbWidth, thumbHeight, ...layout
@@ -128,14 +121,12 @@ const nativeSlider = ({
 };
 
 /**
- * A numeric field, atomic on Form and live on Experimental_OreUI.
+ * A numeric slider inside a `<Form>`.
  */
 export const Slider: FunctionComponent<SliderProps> = (props: SliderProps): JSX.Element => {
-  const mechanism = useMechanism('Slider');
-  const element = nativeSlider(props);
+  useMechanism('Slider');
 
-  // eslint-disable-next-line core-hooks/rules-of-hooks -- The host root is part of the fiber path, so this field's mechanism stays fixed while mounted.
-  return mechanism === 'change' ? useLiveField(element, props.defaultValue ?? props.min, props.value, props.onChange) : element;
+  return nativeSlider(props);
 };
 
 /** Serializes a `modal-slider` into the native modal slider control. */

@@ -7,20 +7,19 @@ import type { FunctionComponent, JSX } from '../jsx';
 import { type ControlProps, withControl } from './control';
 
 /**
- * The host `type` emitted by {@link Container}. The build and the container
- * runtime require it at the root of a screen; `render()` rejects it, because a
- * container screen is compiled ahead of time rather than serialized per player.
+ * The host `type` emitted by {@link Container}. Container layouts compile ahead
+ * of time. Virtual containers are presented through render(), and world hosts
+ * are served through createContainerScreen().
  */
 export { CONTAINER_TYPE };
 
 /**
- * What a container screen opens from: a custom entity, or a custom block.
- *
- * The two are interchangeable everywhere above this — the same components, the
- * same allocation, the same protocol items and the same poll-and-undo runtime —
- * so everything that reads the host reads this pair rather than an entity type.
+ * The native host of a compiled container screen. Virtual hosts are created
+ * per player, and entity/block hosts identify a type placed in the world.
  */
-export interface ContainerHost {
+export type ContainerHost = NativeContainerHost | { readonly kind: 'virtual' };
+
+export interface NativeContainerHost {
   readonly kind: 'entity' | 'block';
   /** The entity type or the block type, e.g. `core:furnace`. */
   readonly type: string;
@@ -28,8 +27,16 @@ export interface ContainerHost {
 
 export interface ContainerProps extends ControlProps {
   /**
-   * Type of the entity the screen opens from, e.g. `core:furnace`. Exactly one
-   * of `entity` and `block`.
+   * Opens an in-memory container for one player through render(). Requires the
+   * beta virtual-container API. Exactly one of virtual, entity and block is used.
+   * Remaining author items return to the player after onClose. On disconnect,
+   * they remain in memory until the player next spawns in this script session.
+   */
+  virtual?: boolean;
+  /** Native heading of a virtual container. Fixed when the container is created. */
+  title?: string;
+  /**
+   * Type of the entity the screen opens from, e.g. `core:furnace`.
    */
   entity?: string;
   /**
@@ -41,12 +48,11 @@ export interface ContainerProps extends ControlProps {
    */
   block?: string;
   /**
-   * Ran when a player opens the screen. One layout serves every viewer, so
-   * this is where a screen learns who is looking and what it belongs to —
-   * keep what it needs in state.
+   * Runs when the native open is requested. Virtual screens receive the player
+   * as their host. World containers receive their entity or block.
    */
   onOpen?: (event: ContainerEvent) => void;
-  /** Ran when a player closes the screen, or leaves the world with it open. */
+  /** Runs on native closure while the player is valid. Virtual author cells remain accessible during this callback. */
   onClose?: (event: ContainerEvent) => void;
   children?: JSX.Node;
 }
@@ -61,22 +67,23 @@ export interface ContainerHandlers {
  * Root that makes a screen a compiled container screen, the way `<Form>` makes
  * one a native modal. Its presence decides the backend: the tree is laid out
  * once at build time against the same canvas a form uses, baked into JSON UI,
- * and served by `createContainerScreen` to every player who opens the entity
- * it names. Live values travel through container slots afterwards.
+ * and served by `createContainerScreen` on a world host or render() for a
+ * virtual host. Live values travel through container slots afterwards.
  *
  * It is also the screen's own panel — every control prop applies, so a
  * `background` draws the frame and `padding`/`gap` lay the children out — and
  * it is the one place a container screen states what it opens from.
  */
 export const Container: FunctionComponent<ContainerProps> = (
-  { entity, block, onOpen, onClose, children, ...rest }: ContainerProps,
+  { entity, block, virtual, title, onOpen, onClose, children, ...rest }: ContainerProps,
 ): JSX.Element => HostContext({
   value: 'chest',
   children: {
     type: CONTAINER_TYPE,
     props: {
       ...withControl(rest),
-      __container: hostOf(entity, block),
+      __container: hostOf(entity, block, virtual),
+      title,
       onOpen,
       onClose,
       children,
@@ -96,11 +103,19 @@ const stated = (value: string | undefined): string | undefined =>
  * which events the runtime listens for. Naming both, or neither, has no answer
  * — so it is refused here rather than resolved to whichever was checked first.
  *
- * @throws ContainerScreenError unless exactly one of the two is named.
+ * @throws ContainerScreenError unless exactly one native host is declared.
  */
-function hostOf(entity: string | undefined, block: string | undefined): ContainerHost {
+function hostOf(entity: string | undefined, block: string | undefined, virtual?: boolean): ContainerHost {
   const entityType = stated(entity);
   const blockType = stated(block);
+
+  if (virtual === true) {
+    if (entityType !== undefined || blockType !== undefined) {
+      throw new ContainerScreenError('`<Container virtual>` cannot also name an entity or block.');
+    }
+
+    return { kind: 'virtual' };
+  }
 
   if (entityType !== undefined && blockType !== undefined) {
     throw new ContainerScreenError(
@@ -144,9 +159,13 @@ export function containerHandlers(element: JSX.Element): ContainerHandlers {
 export function containerHost(element: JSX.Element): ContainerHost | undefined {
   const config = element.props.__container;
 
-  if (typeof config !== 'object' || config === null || !('kind' in config) || !('type' in config)) {
+  if (typeof config !== 'object' || config === null || !('kind' in config)) {
     return undefined;
   }
+
+  if (config.kind === 'virtual') { return { kind: 'virtual' }; }
+
+  if (!('type' in config)) { return undefined; }
 
   const { kind, type } = config;
 

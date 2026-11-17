@@ -52,6 +52,7 @@ export type { Analysis, CellClaim, ChannelClaim, Claims } from './core/ir';
 export {
   BLANK_ICON, BLOCK_SLOT_LIMIT, blockCapacityError, COLLECTION, IDENTITY, LAYOUT_PROPERTY, layoutKey,
   LOOK_LIMIT, MAX_LAYOUT, namespaceOf, protocolItemDefinitions, protocolItemId, SENTINEL_SLOTS, STATE_PROPERTY,
+  VIRTUAL_SLOT_LIMIT, virtualCapacityError,
 } from './hosts/chest/contract';
 export type { ProtocolItemDefinition, ProtocolRole } from './hosts/chest/contract';
 
@@ -67,8 +68,6 @@ export { CONTAINER_TYPE, containerHandlers, containerHost, containerRoot } from 
 export type { ContainerHost } from './components/Container';
 export { declaredStatic, SCREEN_TYPE } from './components/Screen';
 export { hostFor, rootOf } from './hosts';
-export { oreLayout, oreElements, textTranslations } from './hosts/ore/contract';
-export type { OreLayout, OreNode } from './hosts/ore/contract';
 export { IMAGE_TYPE, liveTexture } from './components/Image';
 export { EMBED_SLOT_TYPE, embedMarker, embedPlacementOf, embedSlotIndex, entryBaseOf, isEmbedRoot, isEmbedSlot } from './components/Embed';
 export {

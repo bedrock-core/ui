@@ -8,7 +8,7 @@ import {
   copyLocation, type NavigationCheckpoint, type NavigationSnapshot, type ScreenLocation, withNavigationLocation,
 } from './history';
 import { presentReference, staticReference, type ScreenReference } from './reference';
-import { ensureNavigationLifecycle } from './lifecycle';
+import { ensureNavigationLifecycle, expectNavigationRender } from './lifecycle';
 
 /**
  * Resolves compiled screen keys through a replaceable host driver.
@@ -70,9 +70,10 @@ export function renderDestination(
   player: Player,
   location: ScreenLocation,
   options: RenderOptions = {},
-): void {
+): boolean | Promise<boolean> {
   ensureNavigationLifecycle();
-  withNavigationLocation(player.id, copyLocation(location), () => render(root, player, options));
+
+  return withNavigationLocation(player.id, copyLocation(location), () => render(root, player, options));
 }
 
 /**
@@ -81,6 +82,23 @@ export function renderDestination(
  * registry, and the default {@link navigate} performs.
  */
 export function openScreen(key: string, player: Player, options: NavigateOptions = {}): boolean {
+  const opened = openScreenResult(key, player, options);
+
+  if (opened instanceof Promise) {
+    void opened.catch((error: unknown) => { console.warn(`[ui] cannot open "${key}": ${String(error)}`); });
+
+    return true;
+  }
+
+  return opened;
+}
+
+/** Resolves once the destination's native presentation request has been accepted. */
+export async function openScreenAsync(key: string, player: Player, options: NavigateOptions = {}): Promise<boolean> {
+  return openScreenResult(key, player, options);
+}
+
+function openScreenResult(key: string, player: Player, options: NavigateOptions): boolean | Promise<boolean> {
   ensureNavigationLifecycle();
   const descriptor = screenMetadataFor(key);
 
@@ -137,18 +155,16 @@ export function openScreen(key: string, player: Player, options: NavigateOptions
     ? screen
     : { type: screen, props: { ...params } };
 
-  renderDestination(root, player, location, renderOptions);
-
-  return true;
+  return renderDestination(root, player, location, renderOptions);
 }
 
 /** This bundle's own static screens, as the walk reads them. */
 const ownTable = (key: string): ScreenReference | undefined => staticReference(key);
 
 const localOnly: Navigator = (key, player, options) => {
-  if (openScreen(key, player, options)) {
-    return true;
-  }
+  const opened = openScreenResult(key, player, options);
+
+  if (opened !== false) { return opened; }
 
   console.warn(`[ui] no screen "${key}" in this bundle, and nothing is installed to resolve another addon's screens`);
 
@@ -249,12 +265,15 @@ function perform(key: string, player: Player, options: NavigateOptions, previous
         } } };
 
   const attempt = (attempts.get(player.id) ?? 0) + 1;
+  const releaseAttempt = expectNavigationRender(player.id, before);
 
   attempts.set(player.id, attempt);
 
   if (options.replace !== true) { pushHistory(player.id); }
 
   const finish = (result: Navigated): boolean => {
+    releaseAttempt();
+
     if (attempts.get(player.id) !== attempt) { return false; }
 
     pending.delete(player.id);
@@ -269,6 +288,8 @@ function perform(key: string, player: Player, options: NavigateOptions, previous
   };
 
   const failed = (error: unknown): never => {
+    releaseAttempt();
+
     if (attempts.get(player.id) === attempt) {
       pending.delete(player.id);
       restoreNavigation(player, before);
