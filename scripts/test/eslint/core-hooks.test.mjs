@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint, RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { exhaustiveDeps } from '../../eslint/core-hooks.mjs';
+import { exhaustiveDeps } from '../../../eslint/core-hooks.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -39,7 +39,7 @@ new RuleTester({
     "import * as Core from '@bedrock-core/ui-runtime'; function View(value) { const ref = Core.useRef(value); Core.useEffect(() => ref.current, []); }",
     "import { useRef as reference, useEffect as effect } from '@bedrock-core/ui-runtime'; function View(value) { const ref = reference(value); effect(() => ref.current, []); }",
     {
-      filename: fileURLToPath(new URL('../../packages/ui-runtime/src/hooks/check.ts', import.meta.url)),
+      filename: fileURLToPath(new URL('../../../packages/ui-runtime/src/hooks/check.ts', import.meta.url)),
       code: "import { useEffect } from './useEffect'; function View(value) { useEffect(() => value(), [value]); }",
     },
     check('useEffect(() => { const local: typeof value = 1; source.read(local); }, [source]);'),
@@ -73,7 +73,7 @@ new RuleTester({
       errors: [missing('value')],
     },
     {
-      filename: fileURLToPath(new URL('../../packages/ui-runtime/src/hooks/check.ts', import.meta.url)),
+      filename: fileURLToPath(new URL('../../../packages/ui-runtime/src/hooks/check.ts', import.meta.url)),
       code: "import { useEffect as effect } from './useEffect'; function View(value) { effect(() => value(), []); }",
       errors: [missing('value')],
     },
@@ -81,7 +81,7 @@ new RuleTester({
 });
 
 test('the workspace ESLint configuration enables Core dependency errors', async () => {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
   const eslint = new ESLint({
     cwd: root,
     overrideConfigFile: path.join(root, 'eslint.config.mjs'),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkResourcePackRelease, verifyRetainedResourcePack } from './check-resource-pack-release.mjs';
+import { checkResourcePackRelease, verifyRetainedResourcePack } from '../check-resource-pack-release.mjs';
 
 const sourceHash = 'a'.repeat(64);
 const selected = uiVersion => ({ uiVersion, sourceHash });

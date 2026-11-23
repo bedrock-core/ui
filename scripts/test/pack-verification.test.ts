@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { comparePackContents } from './pack-verification.ts';
+import { comparePackContents } from '../pack-verification.ts';
 
 const packs = (t: TestContext): { built: string; deployed: string } => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-pack-verification-'));

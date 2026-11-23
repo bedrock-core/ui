@@ -13,7 +13,7 @@ const NAVIGATION = '@bedrock-core/navigation';
 const FLEXBOX = '@bedrock-core/flexbox';
 const changesetBin = fileURLToPath(import.meta.resolve('@changesets/cli/bin.js'));
 const changelog = import.meta.resolve('@changesets/cli/changelog');
-const releaseConfig = JSON.parse(readFileSync(new URL('../.changeset/config.json', import.meta.url), 'utf8'));
+const releaseConfig = JSON.parse(readFileSync(new URL('../../.changeset/config.json', import.meta.url), 'utf8'));
 
 function fixture(t: TestContext) {
   const temporaryRoot = realpathSync(tmpdir());
@@ -65,8 +65,8 @@ function fixture(t: TestContext) {
 }
 
 test('the root and runtime share a native fixed group while navigation remains independent', () => {
-  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const runtime = JSON.parse(readFileSync(new URL('../packages/ui-runtime/package.json', import.meta.url), 'utf8'));
+  const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  const runtime = JSON.parse(readFileSync(new URL('../../packages/ui-runtime/package.json', import.meta.url), 'utf8'));
 
   assert.ok(root.workspaces.includes('.'));
   assert.equal(root.version, runtime.version);

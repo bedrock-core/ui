@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { resourcePackHash, releaseFile } from './resource-pack-policy.mjs';
-import { syncPackVersion } from './sync-pack-version.mjs';
-import { checkResourcePackRelease } from './check-resource-pack-release.mjs';
+import { resourcePackHash, releaseFile } from '../resource-pack-policy.mjs';
+import { syncPackVersion } from '../sync-pack-version.mjs';
+import { checkResourcePackRelease } from '../check-resource-pack-release.mjs';
 
 function fixture(t, uiVersion = '0.12.1') {
   const root = mkdtempSync(join(tmpdir(), 'core-asset-version-test-'));
@@ -132,7 +132,7 @@ test('major releases, prerelease counters and stable promotion select versioned 
 test('workflow outputs skip unchanged patches and enable minor artifact distribution', t => {
   const f = fixture(t);
   const output = join(f.root, 'github-output');
-  const script = fileURLToPath(new URL('./check-resource-pack-release.mjs', import.meta.url));
+  const script = fileURLToPath(new URL('../check-resource-pack-release.mjs', import.meta.url));
   const decision = version => {
     writeFileSync(output, '');
     execFileSync(process.execPath, [script, version, f.root], { env: { ...process.env, GITHUB_OUTPUT: output } });
@@ -148,7 +148,7 @@ test('workflow outputs skip unchanged patches and enable minor artifact distribu
 });
 
 test('current release metadata matches the actual resource inputs', () => {
-  const root = fileURLToPath(new URL('../', import.meta.url));
+  const root = fileURLToPath(new URL('../../', import.meta.url));
   const read = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
   const version = read('package.json').version;
 
@@ -167,7 +167,7 @@ test('CurseForge metadata uses the supplied artifact manifest', t => {
   writeFileSync(join(dir, 'notes.md'), 'Texture pack release.');
 
   const output = execFileSync(process.execPath, [
-    fileURLToPath(new URL('./curseforge-upload.mjs', import.meta.url)),
+    fileURLToPath(new URL('../curseforge-upload.mjs', import.meta.url)),
     '--file', 'core-ui-0.12.2.mcpack', '--manifest', 'manifest.json',
     '--changelog-file', 'notes.md', '--tag', '@bedrock-core/ui@0.12.2', '--dry-run',
   ], { cwd: dir, encoding: 'utf8' });

@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { ESLint, Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import upstream from 'eslint-plugin-react-hooks';
-import plugin, { ruleCoverage } from '../../eslint/index.mjs';
+import plugin, { ruleCoverage } from '../../../eslint/index.mjs';
 
-const runtimeFile = fileURLToPath(new URL('../../packages/ui-runtime/src/hooks/check.tsx', import.meta.url));
+const runtimeFile = fileURLToPath(new URL('../../../packages/ui-runtime/src/hooks/check.tsx', import.meta.url));
 const hooks = "import { useState, useEffect, useRef, useReducer } from '@bedrock-core/ui';\n";
 const view = body => hooks + 'function View(props) { ' + body + ' }';
 const fixtures = {
@@ -209,7 +209,7 @@ test('compiler diagnostics retain multiline locations and avoid local identifier
 });
 
 test('workspace configuration enables all applicable rules and permits Core render refs', async () => {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
   const eslint = new ESLint({ cwd: root, overrideConfig: [tseslint.configs.disableTypeChecked] });
   const config = await eslint.calculateConfigForFile(runtimeFile);
 

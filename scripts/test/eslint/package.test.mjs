@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const repository = fileURLToPath(new URL('../../', import.meta.url));
+const repository = fileURLToPath(new URL('../../../', import.meta.url));
 
 test('packed UI libraries preserve public files and expose typed hook linting to an isolated consumer', t => {
   const directory = mkdtempSync(path.join(tmpdir(), 'core-ui-eslint-package-'));
@@ -55,7 +55,7 @@ test('packed UI libraries preserve public files and expose typed hook linting to
 
   const rootManifest = JSON.parse(readFileSync(path.join(repository, 'package.json'), 'utf8'));
 
-  assert.equal(runtime.manifest.peerDependencies.vitest, rootManifest.devDependencies.vitest);
+  assert.equal(runtime.manifest.peerDependencies.vitest, rootManifest.resolutions.vitest);
   assert.equal(runtime.manifest.peerDependenciesMeta.vitest.optional, true);
   assert.equal(runtime.manifest.dependencies.vitest, undefined);
 
@@ -75,7 +75,7 @@ test('packed UI libraries preserve public files and expose typed hook linting to
   const manifest = JSON.parse(readFileSync(path.join(installed, 'package.json'), 'utf8'));
 
   assert.deepEqual(manifest.exports['./eslint'], { types: './eslint/index.d.ts', import: './eslint/index.mjs' });
-  assert.equal(manifest.peerDependencies['eslint-plugin-react-hooks'], '7.1.1');
+  assert.equal(manifest.peerDependencies['eslint-plugin-react-hooks'], rootManifest.resolutions['eslint-plugin-react-hooks']);
 
   for (const name of ['eslint', 'eslint-plugin-react-hooks']) {
     assert.equal(manifest.peerDependenciesMeta[name].optional, true);

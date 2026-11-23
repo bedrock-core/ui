@@ -18,7 +18,7 @@ function fixture(t) {
   mkdirSync(caller);
   mkdirSync(external);
   put(path.join(root, 'scripts', 'clean.mjs'));
-  copyFileSync(new URL('./clean.mjs', import.meta.url), path.join(root, 'scripts', 'clean.mjs'));
+  copyFileSync(new URL('../clean.mjs', import.meta.url), path.join(root, 'scripts', 'clean.mjs'));
   t.after(() => {
     assert.equal(path.dirname(path.resolve(directory)), path.resolve(tmpdir()));
     rmSync(directory, { recursive: true, force: true });

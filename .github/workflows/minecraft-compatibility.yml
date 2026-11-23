@@ -2,21 +2,78 @@ name: Minecraft API compatibility
 
 on:
   push:
-    branches: [main]
+    branches: [renovate/minecraft-sources]
   pull_request:
+    paths:
+      - 'sources.json'
+      - '.github/workflows/minecraft-compatibility.yml'
   workflow_dispatch:
-  repository_dispatch:
-    types: [minecraft-compatibility]
 
 permissions:
   contents: read
 
 concurrency:
-  group: minecraft-compatibility-${{ github.ref }}
+  group: minecraft-compatibility-ui-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  resolve:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      github.head_ref != 'automation/minecraft-update'
+    uses: bedrock-core/.github/.github/workflows/minecraft-release.yml@main
+
+  prepare:
+    if: github.event_name == 'push'
+    needs: resolve
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.update.outputs.base }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: bedrock-core/.github/.github/actions/prepare-minecraft-update@main
+        id: update
+        with:
+          matrix: ${{ needs.resolve.outputs.matrix }}
+
   check:
-    uses: bedrock-core/bds-runner/.github/workflows/minecraft-compatibility.yml@main
-    with:
-      project: ui
+    needs: [resolve, prepare]
+    if: >-
+      !cancelled() && needs.resolve.result == 'success' &&
+      (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.base || github.sha }}
+          persist-credentials: false
+      - uses: bedrock-core/.github/.github/actions/apply-minecraft-update@main
+        if: needs.prepare.result == 'success'
+      - uses: bedrock-core/.github/.github/actions/setup-minecraft-compatibility@main
+        id: setup
+        with:
+          target: ${{ toJSON(matrix) }}
+      - run: yarn build:libs
+      - run: yarn test:libs
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [prepare, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: bedrock-core/.github/.github/actions/publish-minecraft-update@main
+        with:
+          base: ${{ needs.prepare.outputs.base }}
