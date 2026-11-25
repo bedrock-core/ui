@@ -1,6 +1,7 @@
 import { JSX } from '../jsx/jsx-runtime';
 import type { LayoutProps } from './layout';
 import type { TestProps } from '../testing';
+import type { AnimationTrack, AnimationVector } from './animation';
 
 /**
  * Blank-canvas placeholder texture (3×3 nineslice, 1px borders) — the default look
@@ -9,6 +10,14 @@ import type { TestProps } from '../testing';
 export const UNSTYLED_TEXTURE = 'textures/ui/unstyled';
 
 export interface ControlProps extends LayoutProps, TestProps {
+  /** Names a native input for a clip driven by that input. */
+  animationId?: string;
+  /** Opacity in 0..1 on a compiled screen. */
+  alpha?: number | AnimationTrack<number>;
+  /** Visual displacement in UI pixels on a compiled screen. */
+  offset?: AnimationVector | AnimationTrack<AnimationVector>;
+  /** Visual dimensions in UI pixels. Width and height still reserve the layout box. */
+  size?: AnimationVector | AnimationTrack<AnimationVector>;
   visible?: boolean;
   /**
    * Carry `visible` on a compiled screen whether or not the build's liveness
@@ -49,6 +58,11 @@ export { resolveStateBackgrounds, type StateBackgroundProps } from './stateBackg
  */
 export function withControl(props: JSX.Props): JSX.Props {
   const {
+    animationId,
+    alpha,
+    offset,
+    size,
+    __animationProps,
     visible,
     testId,
     testRole,
@@ -119,6 +133,17 @@ export function withControl(props: JSX.Props): JSX.Props {
     // The scroll this control sits in. 0 until the region-propagation pass
     // overwrites it with the nearest scroll ancestor's index.
     region: 0,
+    ...(typeof animationId === 'string' ? { __animationId: animationId } : {}),
+    ...alpha === undefined && offset === undefined && size === undefined && __animationProps === undefined
+      ? {}
+      : {
+          __animationProps: {
+            ...alpha === undefined ? {} : { alpha },
+            ...offset === undefined ? {} : { offset },
+            ...size === undefined ? {} : { size },
+            ...typeof __animationProps === 'object' ? __animationProps : {},
+          },
+        },
     // A valid engine alias on every control, not only text; `Text` overwrites it.
     fontType: 'default',
 

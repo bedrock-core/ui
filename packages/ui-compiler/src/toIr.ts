@@ -22,7 +22,7 @@
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { CANONICAL_SCREEN, type FlexStyle } from '@bedrock-core/flexbox';
 import {
-  BACKGROUND_SLOT_TYPE, childElements, CONTAINER_TYPE, isTransparentType,
+  BACKGROUND_SLOT_TYPE, childElements, CONTAINER_TYPE, isTransparentType, PANEL_TYPE,
   type Allocation as ContainerAllocation, BUTTON_TYPE, type VariantTable, WIDE_RECT,
 } from '@bedrock-core/ui-runtime/compile';
 import type { IrDocument, IrNode, Rect } from './ir';
@@ -541,6 +541,7 @@ export const toIr = (
 
   const native = responsive ? nativeRootSize(rootStyle, origin) : undefined;
   const background = str(root.props.background);
+  const animatedRoot = root.type === PANEL_TYPE && root.props.__animationProps !== undefined;
   const rootVisibleAddress = addressing.visibles?.get(root);
   const rootCollapsed = rootStyle.display === 'none';
   const gatedRoot = rootVisibleAddress !== undefined || root.props.visible === false || rootCollapsed;
@@ -554,17 +555,17 @@ export const toIr = (
 
   if (rootVisibleAddress !== undefined) { walk.carried -= 1; }
 
-  const children = gatedRoot
-    ? [{
-        kind: 'panel' as const,
-        name: 'root_visibility',
+  const wrapper: IrNode | undefined = gatedRoot || animatedRoot
+    ? {
+        kind: 'panel',
+        name: gatedRoot ? 'root_visibility' : 'root_content',
         rect: { x: 0, y: 0, width: origin.width, height: origin.height },
         ...rootCollapsed ? { visible: false } : visibilityOf(root.props),
         ...rootVisibleAddress === undefined || rootCollapsed ? {} : { carriedVisible: rootVisibleAddress },
         ...background === '' ? {} : { background },
         children: content,
-      }]
-    : content;
+      }
+    : undefined;
 
   const expectedVisibles = addressing.visibles?.size ?? 0;
 
@@ -589,13 +590,13 @@ export const toIr = (
       name: 'root',
       rect: { x: 0, y: 0, width: origin.width, height: origin.height },
       ...native === undefined ? {} : { native },
-      ...background === '' || gatedRoot ? {} : { background },
-      children,
+      ...background === '' || wrapper !== undefined ? {} : { background },
+      children: wrapper === undefined ? content : [wrapper],
     },
     ...walk.backdrop === undefined ? {} : { backdrop: walk.backdrop },
   };
 
-  options.onNode?.(root, result.root);
+  options.onNode?.(root, animatedRoot && wrapper !== undefined ? wrapper : result.root);
 
   return result;
 };

@@ -1,3 +1,4 @@
+import type { ClientAction } from '../core/client-action';
 import { isContainerExit } from '../core/fabric/exit';
 import type { PressEvent } from '../core/events';
 import { FunctionComponent, JSX } from '../jsx';
@@ -9,10 +10,10 @@ export const BUTTON_TYPE = 'button';
 export interface ButtonProps extends ControlProps, StateBackgroundProps {
   children?: JSX.Node;
   /**
-   * Ran on a press, with the player who pressed. On a screen an entity owns,
-   * `event.host` is that entity; on a form there is none.
+   * A server handler receives the player who pressed. On a screen an entity
+   * owns, `event.host` is that entity. A client action requires a compiled screen.
    */
-  onPress?: (event: PressEvent) => unknown | Promise<unknown>;
+  onPress?: ((event: PressEvent) => unknown | Promise<unknown>) | ClientAction;
   /**
    * Draw the press around what its children draw rather than in the box the
    * layout solved, so it covers exactly the glyphs the client shows — whichever
@@ -40,7 +41,9 @@ export const Button: FunctionComponent<ButtonProps> = ({ onPress, backgroundHove
       backgroundHover: states.backgroundHover,
       backgroundPressed: states.backgroundPressed,
       backgroundLocked: states.backgroundLocked,
-      onPress: onPress ?? ((): void => {}),
+      ...onPress === undefined
+        ? rest.animationId === undefined ? { onPress: (): void => {} } : {}
+        : typeof onPress === 'function' ? { onPress } : { __clientAction: onPress },
       // Private: the build reads it off the element, and no payload has a field for it.
       ...hug === true ? { __hug: true } : {},
       ...hitSlop === undefined || hitSlop === 0 ? {} : { __hitSlop: hitSlop },
@@ -58,11 +61,17 @@ export function isExitButton(element: JSX.Element): boolean {
   return isContainerExit(element.props.onPress);
 }
 
+/** A named press can run entirely on the client when the button has no server handler. */
+export function isNamedClientButton({ props }: JSX.Element): boolean {
+  return typeof props.__animationId === 'string' && props.onPress === undefined && props.__clientAction === undefined;
+}
+
 /**
- * The cell a built `<Button>` claims in the screen's container: a button
- * slot, unless it is the close button — that press is the client's, so it
- * takes no slot and the runtime never polls it.
+ * Only presses handled by server script claim a button slot.
  */
 export function buttonCell(element: JSX.Element): 'button' | undefined {
-  return element.type === BUTTON_TYPE && !isExitButton(element) ? 'button' : undefined;
+  return element.type === BUTTON_TYPE && !isExitButton(element) && !isNamedClientButton(element)
+    && element.props.__clientAction === undefined
+    ? 'button'
+    : undefined;
 }

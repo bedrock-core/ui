@@ -1,6 +1,6 @@
 /** @jsxImportSource @bedrock-core/ui-runtime */
 import { resolveDisplay, type DisplayText } from '@bedrock-core/i18n';
-import type { JSX } from '@bedrock-core/ui-runtime';
+import type { ClientAction, JSX } from '@bedrock-core/ui-runtime';
 import { Panel, Tabs as PrimitiveTabs, Text, useComposed } from '@bedrock-core/ui-runtime';
 import { theme } from '../tokens';
 import { fitCaption } from '../fitCaption';
@@ -8,6 +8,10 @@ import { fitCaption } from '../fitCaption';
 export interface TabProps {
   /** The tab's name, on its header. */
   label: DisplayText;
+  /** Names this tab's native selection as a compiled animation input. */
+  animationId?: string;
+  /** A client action to run when the header is pressed. */
+  onPress?: ClientAction;
   /** The pane shown while the tab is chosen. */
   children?: JSX.Node;
 }
@@ -41,6 +45,6 @@ const useTabHeader = (label: DisplayText, chosen: boolean): JSX.Element => {
  * so it belongs inside the styled `<Tabs>`, and the header's look is the
  * theme's rather than the author's.
  */
-export function Tab({ label, children }: TabProps): JSX.Element {
-  return PrimitiveTabs.Tab({ header: useTabHeader(label, false), headerSelected: useTabHeader(label, true), children });
+export function Tab({ label, animationId, onPress, children }: TabProps): JSX.Element {
+  return PrimitiveTabs.Tab({ header: useTabHeader(label, false), headerSelected: useTabHeader(label, true), animationId, onPress, children });
 }

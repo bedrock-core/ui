@@ -1,4 +1,5 @@
 export type { TestProps, TestRole } from './testing';
+export type { ClientAction } from './core/client-action';
 export { version as UI_VERSION } from '../package.json';
 
 export {
@@ -15,6 +16,7 @@ export {
   Fragment,
   Hotbar,
   Image,
+  Animation,
   SelectionPanel,
   Swap,
   ModalContext,
@@ -56,6 +58,17 @@ export type {
   EmbedProps,
   EmbedSlotsProps,
   ExpectProps,
+  AnimationClip,
+  AnimationColor,
+  AnimationCommand,
+  AnimationEasing,
+  AnimationFrame,
+  AnimationPlayback,
+  AnimationTrack,
+  AnimationTrigger,
+  AnimationVector,
+  AsepriteAnimation,
+  AsepriteOptions,
   FlexDirection,
   FlexSize,
   FlexWrap,
@@ -76,6 +89,7 @@ export type {
   SliderProps,
   ToggleProps,
   ImageProps,
+  FlipbookOptions,
   JustifyContent,
   LayoutProps,
   SelectionPanelProps,

@@ -1,5 +1,5 @@
 import type { JSX } from '@bedrock-core/ui-runtime';
-import { BUTTON_TYPE, isExitButton, MODAL_FORM_BUTTON_SLOT_TYPE } from '@bedrock-core/ui-runtime/compile';
+import { BUTTON_TYPE, isExitButton, isNamedClientButton, MODAL_FORM_BUTTON_SLOT_TYPE } from '@bedrock-core/ui-runtime/compile';
 import { ContainerScreenError } from '@bedrock-core/ui-runtime/compile';
 import { CONTENT_LAYER, FULL, offsetOf, panelFace, stateFace, topLeft } from '../../faces';
 import { paintState } from '../../faces/utils/hitArea';
@@ -91,13 +91,11 @@ export interface ButtonNode extends NodeBase {
 /**
  * An action the engine performs itself, so script never hears the press.
  *
- * Three, not two, because closing a screen and dismissing a modal are reached
- * DIFFERENTLY even though they send the same action: a screen's close button
- * is vanilla's own, and a modal's pair are the `flow_button` a custom form
- * draws its own buttons with. Both shapes are copied from something that works rather than reasoned about,
- * so both are kept exactly.
+ * A screen close uses the native screen route. A modal uses the routes of its
+ * custom form buttons. Client actions and named presses also need no
+ * server press entry.
  */
-export type ButtonAction = 'close' | 'submit' | 'dismiss';
+export type ButtonAction = 'close' | 'submit' | 'dismiss' | 'client';
 
 declare module '../utils/types' {
   interface IrNodeMap {
@@ -139,9 +137,13 @@ export interface FacedNode {
  * What lets two buttons share a definition: the same look, at the same size,
  * with the same things baked into the face.
  */
-export const faceSignature = (node: FacedNode): string => (node.label !== undefined && node.label !== ''
-  ? JSON.stringify({ face: node.face, size: sizeOf(node.rect), label: node.label, ...node.labelLocalize === true ? { labelLocalize: true } : {} })
-  : JSON.stringify({ face: node.face, size: sizeOf(node.rect), children: node.children.map(shapeOf) }));
+export const faceSignature = (node: FacedNode): string => JSON.stringify({
+  face: node.face,
+  size: sizeOf(node.rect),
+  ...node.label !== undefined && node.label !== ''
+    ? { label: node.label, ...node.labelLocalize === true ? { labelLocalize: true } : {} }
+    : { children: node.children.map(shapeOf) },
+});
 
 /** As wide and as tall as its biggest child, which a hugging button's press is sized from. */
 const HUG_PIECE: ['100%cm', '100%cm'] = ['100%cm', '100%cm'];
@@ -156,7 +158,8 @@ const HUG_PRESS: ['100%sm', '100%sm'] = ['100%sm', '100%sm'];
  * wide that is in any language.
  */
 export const lookOf = (node: ButtonNode): FacedNode => (node.hug === true || node.inputFill === true
-  ? { face: node.face, rect: { x: 0, y: 0, width: 0, height: 0 }, children: [], ...node.action === undefined ? {} : { action: node.action } }
+  ? { face: node.face, rect: { x: 0, y: 0, width: 0, height: 0 }, children: [],
+      ...node.action === undefined ? {} : { action: node.action } }
   : node);
 
 /** The size a button's press definition is drawn at: the rect, or all of a hugging button's press. */
@@ -197,9 +200,9 @@ const ROUTES = {
   close: { to: 'button.menu_exit', held: 'pressed', clicks: false },
   submit: { to: 'button.submit_custom_form', held: 'focused', clicks: true },
   dismiss: { to: 'button.menu_exit', held: 'focused', clicks: true },
-} as const satisfies Record<ButtonAction, { to: string; held: ButtonMapping['mapping_type']; clicks: boolean }>;
+} as const satisfies Record<Exclude<ButtonAction, 'client'>, { to: string; held: ButtonMapping['mapping_type']; clicks: boolean }>;
 
-const mappingsFor = (action: ButtonAction): ButtonMapping[] => [
+const mappingsFor = (action: Exclude<ButtonAction, 'client'>): ButtonMapping[] => [
   { from_button_id: 'button.menu_select', to_button_id: ROUTES[action].to, mapping_type: 'pressed' },
   { from_button_id: 'button.menu_ok', to_button_id: ROUTES[action].to, mapping_type: ROUTES[action].held },
 ];
@@ -251,6 +254,7 @@ export const shareButtonFaces = (node: FacedNode, ctx: FaceEmit): ButtonFaces =>
   }
 
   const { face } = node;
+
   const named = {
     id,
     rest: shareFace(faces, id, look(face.texture, content)),
@@ -281,6 +285,8 @@ const actionOf = (element: JSX.Element, type: string): ButtonAction | undefined 
     // `buttonKind`, not `type`: the element's `type` is the JSX host type.
     return str(element.props.buttonKind) === 'exit' ? 'dismiss' : 'submit';
   }
+
+  if (element.props.__clientAction !== undefined || isNamedClientButton(element)) { return 'client'; }
 
   return isExitButton(element) ? 'close' : undefined;
 };
@@ -352,27 +358,28 @@ export const buttonDefinition: NodeDefinition<ButtonNode> = {
     }
 
     if (node.action !== undefined) {
-      // A real JSON UI button rather than a cell: the route is the engine's,
-      // so no transaction and no transport are involved. A button draws the
-      // child its `*_control` names and nothing else of its own, so every
-      // state is one of the shared faces, caption included.
+      const box = entryControl(panelFace({ ...boxOf(node), children: [] }));
+      const native: Control = {
+        ...box,
+        type: 'button',
+        ...node.hitSlop === undefined
+          ? {}
+          : {
+              size: [node.rect.width + node.hitSlop * 2, node.rect.height + node.hitSlop * 2],
+              offset: [node.rect.x - node.hitSlop, node.rect.y - node.hitSlop],
+            },
+        ...node.enabled === false ? { enabled: false } : {},
+        default_control: 'default',
+        hover_control: 'hover',
+        pressed_control: 'pressed',
+        locked_control: 'locked',
+        ...node.action === 'client' || ROUTES[node.action].clicks ? { sound_name: 'random.click', sound_volume: 1, sound_pitch: 1 } : {},
+        button_mappings: node.action === 'client' ? [] : mappingsFor(node.action),
+      };
+
       return {
         [node.name]: {
-          ...entryControl(panelFace({ ...boxOf(node), children: [] })),
-          type: 'button',
-          ...node.hitSlop === undefined
-            ? {}
-            : {
-                size: [node.rect.width + node.hitSlop * 2, node.rect.height + node.hitSlop * 2],
-                offset: [node.rect.x - node.hitSlop, node.rect.y - node.hitSlop],
-              },
-          ...node.enabled === false ? { enabled: false } : {},
-          default_control: 'default',
-          hover_control: 'hover',
-          pressed_control: 'pressed',
-          locked_control: 'locked',
-          ...ROUTES[node.action].clicks ? { sound_name: 'random.click', sound_volume: 1, sound_pitch: 1 } : {},
-          button_mappings: mappingsFor(node.action),
+          ...native,
           controls: [
             { [`default@${faces.rest}`]: {} },
             { [`hover@${faces.hover}`]: {} },

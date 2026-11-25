@@ -259,7 +259,7 @@ function visualInput(press: Press, target: number, group: string): JSX.Element {
 
 /** Swap draws backgrounds through its looks; these Button-only props are not a second face. */
 function swapProps(props: Record<string, unknown>): Record<string, unknown> {
-  const { background: _rest, backgroundHover: _hover, backgroundLocked: _locked, backgroundPressed: _pressed, ...layout } = props;
+  const { background: _rest, backgroundHover: _hover, backgroundLocked: _locked, backgroundPressed: _pressed, onPress: _handler, ...layout } = props;
 
   return layout;
 }
@@ -383,6 +383,7 @@ function mountBody(controller: Controller, plan: NativePlan, tree: BodyTree, sta
   };
 
   return SelectionPanel({ ...full, group, indexes: potential.length === 0 ? [0] : potential, activeIndexes: active,
+    animationRoute: tree.body.name,
     children: mapTree(tree.element, replace, node => pressByElement.has(node)) });
 }
 

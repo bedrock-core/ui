@@ -14,6 +14,8 @@ import {
   BACKDROP_DEFINITION, type FaceDocument, faceOf, facesNamespaceOf,
 } from './face';
 import { fill } from './fill';
+import { compileClientBehavior, hasClientBehavior } from './client-actions';
+import type { IrNode } from './nodes/utils/types';
 import { CHEST_EMIT, CHEST_HOST, type ChestHost, chestRouter, type ChestRouting, VIRTUAL_COLLECTION } from './hosts/chest';
 import type { Allocation } from './ir';
 import type { Control, Document } from './jsonui';
@@ -28,6 +30,8 @@ import { liveTextWidthHints } from './diagnostics';
 export interface ScreenSpec {
   /** Emit a semantic sidecar for development tooling; emitted UI is unchanged. */
   testMetadata?: boolean;
+  /** Read the JSON companion for an authored resource-pack texture when needed. */
+  readTextureMetadata?: (texture: string) => unknown;
   /** Screen name from the file name, e.g. `furnace`. */
   name: string;
   /**
@@ -131,6 +135,14 @@ export const checkLiveness = (
       + '  A chest screen bakes `visible`, so the build\'s value would show forever.\n'
       + '  Keep it static here, or serve the screen from a form host, which carries it as an entry.',
     );
+  }
+
+  if (probe.props.some(prop => prop.prop === '__clientAction')) {
+    throw new ContainerScreenError(`"${name}" changes its client press action with script state. Declare the client action at compile time.`);
+  }
+
+  if (probe.props.some(prop => ['__animationProps', '__animationId'].includes(prop.prop))) {
+    throw new ContainerScreenError(`"${name}" changes its animation props or drivers with state. Use a native input to drive the compiled clip.`);
   }
 
   // A look the host draws per value and chooses between is not baked at all.
@@ -263,14 +275,19 @@ export function compileScreen(
   checkTrans(tree, spec.name);
   checkCapacity(screenHost, allocation.size, spec.name);
   const testing = spec.testMetadata === true ? new TestMetadataCollector() : undefined;
+  const clientNodes = new Map<JSX.Element, IrNode>();
   const ir = toIr(root, chestAddressing(allocation, tree, looks), {
-    ...testing === undefined ? {} : { onNode: testing.onNode },
+    onNode(element, node): void {
+      testing?.onNode(element, node);
+
+      if (hasClientBehavior(element)) { clientNodes.set(element, node); }
+    },
     namespace,
     faces: facesNamespaceOf(addon),
     collection: screenHost.kind === 'virtual' ? VIRTUAL_COLLECTION : host.collection,
   });
   const face = faceOf(ir);
-  const document = fill(face, CHEST_EMIT);
+  const document = fill(face, CHEST_EMIT, '', document => compileClientBehavior(tree, clientNodes, document, spec.readTextureMetadata));
   const drawn = allocation.slots.length;
   const counts: Allocation = {
     sentinels: allocation.sentinels.length,

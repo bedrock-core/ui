@@ -1,4 +1,5 @@
 import { childElements } from '../core/guards';
+import type { ClientAction } from '../core/client-action';
 import type { FunctionComponent, JSX } from '../jsx';
 import { type ControlProps, UNSTYLED_TEXTURE, withControl } from './control';
 import { PANEL_TYPE } from './Panel';
@@ -23,10 +24,8 @@ import { Swap } from './Swap';
  * again, which measures 14 ms of server work for 50 cells and 53 ms for 200.
  * Tabs pay none of it.
  *
- * What you give up is exactly what "the server never hears it" means: no
- * handler runs on a switch, and nothing outside the group can know which tab
- * is open. A tab whose content depends on the switch is a screen change, not a
- * tab.
+ * A switch runs no server handler. A compiled animation can read a header's
+ * native selection state through its animationId.
  *
  * ## What it costs instead
  *
@@ -45,6 +44,8 @@ export interface TabProps extends ControlProps {
   header: JSX.Element;
   /** The header while it is; `header` when absent. */
   headerSelected?: JSX.Element;
+  /** A client action to run when the header is pressed. */
+  onPress?: ClientAction;
   children?: JSX.Node;
 }
 
@@ -72,10 +73,10 @@ export const TAB_SLOT_TYPE = 'tab-slot';
  * its type.
  */
 const Tab: FunctionComponent<TabProps> = (
-  { header, headerSelected, children }: TabProps,
-): JSX.Element => ({ type: TAB_SLOT_TYPE, props: { header, headerSelected, children } });
+  { header, headerSelected, animationId, onPress, children }: TabProps,
+): JSX.Element => ({ type: TAB_SLOT_TYPE, props: { header, headerSelected, animationId, onPress, children } });
 
-const isTab = (element: JSX.Element): boolean => {
+const isTab = (element: JSX.Element): element is JSX.Element & { props: TabProps } => {
   // A child of `<Tabs>` has not been expanded yet, so its `type` is the Tab
   // FUNCTION; after expansion it is the host string. Accept both.
   const { type } = element;
@@ -121,6 +122,8 @@ const TabsRoot: FunctionComponent<TabsProps> = (
       children: [
         ...tabs.map((tab, index): JSX.Element => Swap({
           testName: `Tab ${index + 1}`,
+          animationId: typeof tab.props.animationId === 'string' ? tab.props.animationId : undefined,
+          onPress: tab.props.onPress,
           index,
           exclusive: true,
           // Above the panes, which reach under the headers beside their own.

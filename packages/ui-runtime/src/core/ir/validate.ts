@@ -1,4 +1,4 @@
-import { BUTTON_TYPE } from '../../components/Button';
+import { BUTTON_TYPE, isNamedClientButton } from '../../components/Button';
 import { EMBED_SLOT_TYPE } from '../../components/Embed';
 import { EXPECT_SLOT_TYPE, expectedHost } from '../../components/Expect';
 import { LIST_SLOT_TYPE } from '../../components/List';
@@ -222,7 +222,17 @@ function walk(
       rule(node, type, scope, host, frozen);
     }
 
-    const kind = kindOf(node);
+    const clientPress = node.props.__clientAction !== undefined || (type === BUTTON_TYPE && isNamedClientButton(node));
+
+    if (!frozen && clientPress) {
+      throw new ContainerScreenError('Client presses require a compiled screen.');
+    }
+
+    if (!frozen && node.props.__animationProps !== undefined) {
+      throw new ContainerScreenError('Animation props require a compiled screen.');
+    }
+
+    const kind = clientPress ? undefined : kindOf(node);
 
     if (kind !== undefined && host.mechanisms[kind] === undefined) {
       throw host.refuse(kind);

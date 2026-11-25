@@ -97,7 +97,7 @@ export const flowPanels = (document: Document, candidates: ReadonlyMap<string, F
 
   const stack = (parent: Control, candidate: FlowPanel): void => {
     if (parent.type !== 'panel' || !Object.keys(parent).every(key => panelProperties.has(key))
-      || parent.size === undefined || !parent.size.every(value => typeof value === 'number' || /^\d+(?:\.\d+)?%$/.test(value))) { return; }
+      || !Array.isArray(parent.size) || !parent.size.every(value => typeof value === 'number' || /^\d+(?:\.\d+)?%$/.test(value))) { return; }
 
     const entries = parent.controls ?? [];
 

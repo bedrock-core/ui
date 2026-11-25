@@ -1,8 +1,9 @@
 import { interpolate, type DisplayText } from '@bedrock-core/i18n';
 import type { RawMessage } from '@minecraft/server';
-import { FunctionComponent, JSX } from '../jsx';
-import { useTranslationResolver } from '../data/Translation';
 import { buildLocales } from '../core/render/buildPass';
+import { useTranslationResolver } from '../data/Translation';
+import { FunctionComponent, JSX } from '../jsx';
+import { isAnimationTrack, type AnimationColor, type AnimationTrack } from './animation';
 import { ControlProps, withControl } from './control';
 import { labelFontFields, type LabelFont } from './Form/controlPayload';
 
@@ -102,7 +103,7 @@ export interface TextProps extends ControlProps {
    * cannot carry a code of its own. Honoured by compiled screens; a serialized
    * screen's payload has no field for it and paints the default.
    */
-  color?: readonly [number, number, number];
+  color?: AnimationColor | AnimationTrack<AnimationColor>;
 
   /**
    * Where the glyphs sit in the label's box (JSON UI `text_alignment`), which
@@ -280,7 +281,7 @@ export const Text: FunctionComponent<TextProps> = ({
       ? (rpWraps ? TEXT_SHADOW_WRAP_TYPE : TEXT_SHADOW_TYPE)
       : (rpWraps ? TEXT_WRAP_TYPE : 'text'),
     props: {
-      ...withControl(rest),
+      ...withControl({ ...rest, ...isAnimationTrack(color) ? { __animationProps: { color } } : {} }),
       // The COMMON font slot at [606-688]. Assigning an existing key does not move
       // it, so this overwrites withControl's 'default' in place rather than
       // appending — the RP's label leaves read the font from here for every cell
@@ -298,7 +299,7 @@ export const Text: FunctionComponent<TextProps> = ({
       labelY: offsetY ?? 0, // [1273] → label anchored Y offset
       // Under a private name: a colour is drawn by the compiled label alone,
       // and a plain prop would be offered to every other reader of the element.
-      ...color === undefined ? {} : { __color: color },
+      ...color === undefined || isAnimationTrack(color) ? {} : { __color: color },
       ...textAlign === undefined ? {} : { __textAlign: textAlign },
       // Composed translations are already baked for each language; carrying the
       // runtime render would replace them with a string composed without layout.

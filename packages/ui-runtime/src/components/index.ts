@@ -1,5 +1,7 @@
 // Component utilities
 export { withControl, type ControlProps } from './control';
+export { Animation } from './animation';
+export type { AnimationClip, AnimationColor, AnimationCommand, AnimationEasing, AnimationFrame, AnimationPlayback, AnimationTrack, AnimationTrigger, AnimationVector, AsepriteAnimation, AsepriteOptions, FlipbookOptions } from './animation';
 
 export {
   type AlignContent, type AlignItems, type AlignSelf,

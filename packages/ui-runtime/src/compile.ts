@@ -59,7 +59,7 @@ export type { ProtocolItemDefinition, ProtocolRole } from './hosts/chest/contrac
 // What the compiler reads off a built tree: every component owns the shape of
 // its own props, so the readers live beside the components.
 export { BACKGROUND_SLOT_TYPE } from './components/Background';
-export { BUTTON_TYPE, isExitButton } from './components/Button';
+export { BUTTON_TYPE, isExitButton, isNamedClientButton } from './components/Button';
 export { actionMetadataOf } from './core/render/actions';
 export { compileDataOf } from './core/render/data';
 export { SELECTION_PAGE_SLOT_TYPE, selectionMaskLength } from './components/Selection';
@@ -76,6 +76,7 @@ export {
 export type { GroupOptionDefaults, OptionData } from './components/Form/optionPayload';
 export type { EmbedPlacement } from './components/Embed';
 export { PANEL_TYPE } from './components/Panel';
+export { animationEasingFamilies, isAnimationTrack, type AnimationEndpoint, type AnimationStep } from './components/animation';
 export { SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_TRACK_WIDTH, SCROLL_VIEWPORT, WIDE_RECT } from './components/Scroll';
 export { SWAP_LOOK_SLOT_TYPE, SWAP_SLOT_TYPE } from './components/Swap';
 export type { SwapState } from './components/Swap';
