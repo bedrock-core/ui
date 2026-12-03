@@ -74,7 +74,7 @@ const guard = (socket: Socket, before: ControlEntry, after: ControlEntry, host: 
  * @param host - The screen it is served on.
  * @returns The screen document the host serves.
  */
-export const fill = (face: FaceDocument, host: HostEmit, title = ''): Document => {
+export const fill = (face: FaceDocument, host: HostEmit, title = '', decorate?: (document: Document) => void): Document => {
   // The face document stays what it is — one face pass feeds every host that
   // serves the screen — so the host works on a copy.
   const document = structuredClone(face.document);
@@ -127,6 +127,7 @@ export const fill = (face: FaceDocument, host: HostEmit, title = ''): Document =
   ];
 
   Object.assign(document, context.defs);
+  decorate?.(document);
 
   const panels = new Set<string>();
   const flows = new Map<string, FlowPanel>();

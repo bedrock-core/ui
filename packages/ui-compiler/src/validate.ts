@@ -52,6 +52,17 @@ const controlNames = (control: Control, into: Set<string>): Set<string> => {
 };
 
 const checkControl = (where: string, control: Control, ns: string, facesNs: string, known: ReadonlySet<string>, controls: ReadonlySet<string>): void => {
+  for (const reference of [control.alpha, control.offset, control.size, control.color, control.uv, control.clip_ratio, control.next]) {
+    if (typeof reference !== 'string' || !reference.startsWith('@')) { continue; }
+
+    const target = reference.slice(1);
+    const [namespace] = target.split('.');
+
+    if ((namespace === ns || namespace === facesNs) && !known.has(target)) {
+      refuse(where, `references animation "${reference}", which nothing defines.`);
+    }
+  }
+
   for (const binding of control.bindings ?? []) {
     if (!isLocal(binding, control)) {
       refuse(where, `a face carries no binding that reads a host (${JSON.stringify(binding)}).`);

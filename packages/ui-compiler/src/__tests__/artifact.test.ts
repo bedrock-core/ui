@@ -152,7 +152,10 @@ describe('compiled container hooks', () => {
       expect(modification(hook.document, host.target).modifications).toEqual([
         { array_name: 'controls', operation: 'insert_back', value: [{ 'addon@addon__containers.addon_root': {} }] },
       ]);
-      expect(Object.keys(defs(hook.document))).toEqual([`${screen}@common.inventory_screen_common`]);
+      expect(Object.keys(defs(hook.document))).toEqual([
+        `${screen}@common.inventory_screen_common`,
+        ...prefix === 'chest' ? ['large_chest_screen@common.inventory_screen_common'] : [],
+      ]);
       expect(JSON.stringify(hook.document)).not.toContain('"remove"');
     });
   }

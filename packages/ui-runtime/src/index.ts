@@ -1,4 +1,5 @@
 export type { TestProps, TestRole } from './testing';
+export type { ClientAction } from './core/client-action';
 export { version as UI_VERSION } from '../package.json';
 
 export {
@@ -8,7 +9,6 @@ export {
   CONTAINER_TYPE,
   Embed,
   Expect,
-  Experimental_OreUI,
   embedMarker,
   EmbedSlots,
   Form,
@@ -16,6 +16,7 @@ export {
   Fragment,
   Hotbar,
   Image,
+  Animation,
   SelectionPanel,
   Swap,
   ModalContext,
@@ -57,7 +58,17 @@ export type {
   EmbedProps,
   EmbedSlotsProps,
   ExpectProps,
-  ExperimentalOreUIProps,
+  AnimationClip,
+  AnimationColor,
+  AnimationCommand,
+  AnimationEasing,
+  AnimationFrame,
+  AnimationPlayback,
+  AnimationTrack,
+  AnimationTrigger,
+  AnimationVector,
+  AsepriteAnimation,
+  AsepriteOptions,
   FlexDirection,
   FlexSize,
   FlexWrap,
@@ -78,6 +89,7 @@ export type {
   SliderProps,
   ToggleProps,
   ImageProps,
+  FlipbookOptions,
   JustifyContent,
   LayoutProps,
   SelectionPanelProps,
@@ -134,7 +146,7 @@ export {
 export {
   compiledKeyOf, compiledScreens, screenForKey, registerStaticScreens, staticScreen, staticScreens,
   registerScreenMetadata, screenMetadata, screenMetadataFor, screenMetadataOf, isScreenMetadata, screenParametersError,
-  observeRenderLifecycle, renderSession, endRender, withActionMetadata, whyNotPlainData,
+  observeRenderLifecycle, renderSession, endRender, releaseRender, withActionMetadata, whyNotPlainData,
 } from './core';
 export type {
   ScreenMetadata, ScreenParameter, ScreenParameters, StaticScreenRecord,
@@ -163,6 +175,7 @@ export {
 } from './core';
 
 export { compiledValuesOf, showCompiledTitle } from './hosts/form/runtime';
+export type { CompiledContainer, CompiledScreen } from './core/render/screens';
 export { FLAG_OFF, FLAG_ON } from './hosts/form/contract';
 
 export type {

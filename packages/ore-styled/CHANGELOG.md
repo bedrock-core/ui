@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- [`094fc8a`](https://github.com/bedrock-core/ui/commit/094fc8ae4752ef96381a9cafc71df3a346ae8742) Thanks [@drav0011](https://github.com/drav0011)! - Expose typed Core hook lint tooling through `@bedrock-core/ui/eslint` and export the navigation scope hook as `useCurrentScope`.
+- [`094fc8a`](https://github.com/bedrock-core/ui/commit/094fc8ae4752ef96381a9cafc71df3a346ae8742) Thanks [@drav0011](https://github.com/drav0011)! - Expose typed @bedrock-core hook lint tooling through `@bedrock-core/ui/eslint` and export the navigation scope hook as `useCurrentScope`.
   
   Publish shared resource packs for minor releases and changed patch assets, retaining the existing artifact for unchanged patches.
   

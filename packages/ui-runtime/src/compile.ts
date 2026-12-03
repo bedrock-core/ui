@@ -52,13 +52,14 @@ export type { Analysis, CellClaim, ChannelClaim, Claims } from './core/ir';
 export {
   BLANK_ICON, BLOCK_SLOT_LIMIT, blockCapacityError, COLLECTION, IDENTITY, LAYOUT_PROPERTY, layoutKey,
   LOOK_LIMIT, MAX_LAYOUT, namespaceOf, protocolItemDefinitions, protocolItemId, SENTINEL_SLOTS, STATE_PROPERTY,
+  VIRTUAL_SLOT_LIMIT, virtualCapacityError,
 } from './hosts/chest/contract';
 export type { ProtocolItemDefinition, ProtocolRole } from './hosts/chest/contract';
 
 // What the compiler reads off a built tree: every component owns the shape of
 // its own props, so the readers live beside the components.
 export { BACKGROUND_SLOT_TYPE } from './components/Background';
-export { BUTTON_TYPE, isExitButton } from './components/Button';
+export { BUTTON_TYPE, isExitButton, isNamedClientButton } from './components/Button';
 export { actionMetadataOf } from './core/render/actions';
 export { compileDataOf } from './core/render/data';
 export { SELECTION_PAGE_SLOT_TYPE, selectionMaskLength } from './components/Selection';
@@ -67,8 +68,6 @@ export { CONTAINER_TYPE, containerHandlers, containerHost, containerRoot } from 
 export type { ContainerHost } from './components/Container';
 export { declaredStatic, SCREEN_TYPE } from './components/Screen';
 export { hostFor, rootOf } from './hosts';
-export { oreLayout, oreElements, textTranslations } from './hosts/ore/contract';
-export type { OreLayout, OreNode } from './hosts/ore/contract';
 export { IMAGE_TYPE, liveTexture } from './components/Image';
 export { EMBED_SLOT_TYPE, embedMarker, embedPlacementOf, embedSlotIndex, entryBaseOf, isEmbedRoot, isEmbedSlot } from './components/Embed';
 export {
@@ -77,6 +76,7 @@ export {
 export type { GroupOptionDefaults, OptionData } from './components/Form/optionPayload';
 export type { EmbedPlacement } from './components/Embed';
 export { PANEL_TYPE } from './components/Panel';
+export { animationEasingFamilies, isAnimationTrack, type AnimationEndpoint, type AnimationStep } from './components/animation';
 export { SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_TRACK_WIDTH, SCROLL_VIEWPORT, WIDE_RECT } from './components/Scroll';
 export { SWAP_LOOK_SLOT_TYPE, SWAP_SLOT_TYPE } from './components/Swap';
 export type { SwapState } from './components/Swap';

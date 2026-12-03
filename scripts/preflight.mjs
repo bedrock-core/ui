@@ -49,7 +49,7 @@ if (!flags.has('--no-tests')) {
     fail('tests failed');
   }
 
-  if (run('resource-pack verification tests', 'node --test scripts/pack-verification.test.ts', root).code !== 0) {
+  if (run('resource-pack verification tests', 'node --test scripts/test/pack-verification.test.ts', root).code !== 0) {
     fail('resource-pack verification tests failed');
   }
 

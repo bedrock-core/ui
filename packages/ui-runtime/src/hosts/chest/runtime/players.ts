@@ -1,4 +1,4 @@
-import { type Container, EntityComponentTypes, type ItemStack, type Player } from '@minecraft/server';
+import { type Container, EntityComponentTypes, type ItemStack, type Player, system, world } from '@minecraft/server';
 import type { ProtocolItems } from './items';
 
 /**
@@ -209,6 +209,29 @@ export const sweep = (player: Player, items: ProtocolItems): void => {
     cursor.clear();
   }
 };
+
+/** Removes transport items from returning players and dropped item entities. */
+export function watchProtocolItems(items: ProtocolItems): () => void {
+  const onSpawn = world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+    if (initialSpawn) { sweep(player, items); }
+  });
+  const onItemSpawn = world.afterEvents.entitySpawn.subscribe(({ entity }) => {
+    if (entity.typeId !== 'minecraft:item' || !entity.isValid) { return; }
+
+    const stack = entity.getComponent(EntityComponentTypes.Item)?.itemStack;
+
+    if (stack !== undefined && items.isOwned(stack)) {
+      system.run(() => {
+        if (entity.isValid) { entity.remove(); }
+      });
+    }
+  });
+
+  return (): void => {
+    world.afterEvents.playerSpawn.unsubscribe(onSpawn);
+    world.afterEvents.entitySpawn.unsubscribe(onItemSpawn);
+  };
+}
 
 /** Hands an item back, or drops it, rather than destroying what is theirs. */
 export const give = (player: Player, stack: ItemStack): void => {

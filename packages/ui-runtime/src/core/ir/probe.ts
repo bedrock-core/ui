@@ -123,7 +123,8 @@ const NOT_BAKED = new Set(['children', 'key', 'testId', 'testRole', 'testName', 
  * only so no other reader of the element picks them up. They are painted, so a
  * state change that moves one moves the screen.
  */
-const BAKED_PRIVATE = new Set(['__color', '__textAlign', '__background', '__optionFontType', '__optionFontScale']);
+const BAKED_PRIVATE = new Set(['__color', '__textAlign', '__background', '__optionFontType', '__optionFontScale',
+  '__animationProps', '__clientAction', '__animationId']);
 
 /**
  * What the layout solved rather than what an author wrote.

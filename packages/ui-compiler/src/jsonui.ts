@@ -8,6 +8,8 @@
  * it actually writes, and marks which half of it Mojang documents.
  */
 
+import { AnimationEasing } from '@bedrock-core/ui-runtime';
+
 /** Documented by Mojang. Values come from `forms/ui/ui_element.form.json`. */
 export type ControlType
   = | 'panel'
@@ -61,6 +63,8 @@ export type FontSize = 'small' | 'normal' | 'large' | 'extra_large';
 /** A size or offset component: pixels, or a string form such as `"100%"`. */
 export type Measure = number | string;
 
+export type AnimationReference = `@${string}`;
+
 /**
  * One input route. `from_button_id` may be absent: vanilla's slot prototype
  * ends with self-routed entries (`shape_drawing`, `container_slot_hovered`)
@@ -70,6 +74,7 @@ export interface ButtonMapping {
   from_button_id?: string;
   to_button_id: string;
   mapping_type: 'global' | 'pressed' | 'double_pressed' | 'focused';
+  consume_event?: boolean;
   /** Undocumented by Mojang. An expression; the mapping is dropped when true. */
   ignored?: string;
 }
@@ -94,16 +99,34 @@ export interface Binding {
  */
 export interface Control {
   type?: ControlType;
+  /** Named animations are declared beside ordinary control definitions. */
+  anim_type?: 'alpha' | 'offset' | 'size' | 'color' | 'uv' | 'clip' | 'flip_book' | 'aseprite_flip_book' | 'wait';
+  duration?: number;
+  easing?: AnimationEasing;
+  from?: number | [Measure, Measure] | [number, number, number];
+  to?: number | [Measure, Measure] | [number, number, number];
+  next?: AnimationReference;
+  play_event?: string;
+  reset_event?: string;
+  resettable?: boolean;
+  reversible?: boolean;
+  animation_reset_name?: string;
+  initial_uv?: [number, number];
+  frame_count?: number;
+  frame_step?: number;
+  fps?: number;
+  clip_ratio?: number | AnimationReference;
+  clip_direction?: 'left' | 'right' | 'up' | 'down';
   /** Drops the control at load time when the expression holds, e.g. `(not $desktop_screen)`. */
   ignored?: string | boolean;
   /** Conditional variable sets, each applied when its `requires` expression holds. */
   variables?: Record<string, unknown>[];
   close_on_player_hurt?: string | boolean;
   use_custom_pocket_toast?: string | boolean;
-  size?: [Measure, Measure];
+  size?: [Measure, Measure] | AnimationReference;
   min_size?: [Measure, Measure];
   max_size?: [Measure, Measure];
-  offset?: [Measure, Measure];
+  offset?: [Measure, Measure] | AnimationReference;
   anchor_from?: Anchor;
   anchor_to?: Anchor;
   layer?: number;
@@ -123,10 +146,15 @@ export interface Control {
   orientation?: 'horizontal' | 'vertical';
   controls?: ControlEntry[];
   bindings?: Binding[];
+  alpha?: number | AnimationReference;
+  propagate_alpha?: boolean;
+  disable_anim_fast_forward?: boolean;
+  clips_children?: boolean;
+  allow_clipping?: boolean;
 
   /* label */
   text?: string;
-  color?: [number, number, number];
+  color?: [number, number, number] | AnimationReference;
   shadow?: boolean;
   /** Undocumented by Mojang. Labels localize by default; literals need this off. */
   localize?: boolean;
@@ -138,6 +166,9 @@ export interface Control {
 
   /* image */
   texture?: string;
+  uv?: [number, number] | AnimationReference;
+  uv_size?: [number, number];
+  bilinear?: boolean;
   /** Documented. Images preserve their texture's aspect ratio unless this is off. */
   keep_ratio?: boolean;
 

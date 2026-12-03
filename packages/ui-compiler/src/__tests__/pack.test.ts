@@ -70,6 +70,7 @@ const documents = (pack: CompiledUiPack): Document[] => [
 const vanilla = new Set([
   'common.inventory_screen_common', 'common.screen_background',
   'chest.small_chest_panel', 'chest.small_chest_panel_top_half',
+  'chest.large_chest_panel', 'pocket_containers.large_chest_panel',
   'pocket_containers.small_chest_panel', 'pocket_containers.data_driven_container_panel',
   'data_driven_container.desktop_panel', 'data_driven_container.panel_top_half',
 ]);

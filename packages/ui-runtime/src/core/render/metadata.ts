@@ -17,7 +17,7 @@ export type ScreenParameters = Readonly<Record<string, ScreenParameter>>;
 /** Metadata shared by every host, independently of how it opens a screen. */
 export interface ScreenMetadata {
   readonly key: string;
-  readonly kind: 'action' | 'modal' | 'block' | 'entity' | 'custom';
+  readonly kind: 'action' | 'modal' | 'block' | 'entity' | 'virtual' | 'custom';
   /** An absent contract accepts plain data; an empty contract accepts no parameters. */
   readonly parameters?: ScreenParameters;
 }
@@ -61,7 +61,7 @@ export function screenMetadataFor(key: string): ScreenMetadata | undefined {
 export function isScreenMetadata(value: unknown): value is ScreenMetadata {
   if (whyNotPlainData(value, 'screen') !== undefined || value === null || typeof value !== 'object' || Array.isArray(value)
     || !('key' in value) || typeof value.key !== 'string' || value.key.length === 0
-    || !('kind' in value) || !['action', 'modal', 'block', 'entity', 'custom'].includes(String(value.kind))) { return false; }
+    || !('kind' in value) || !['action', 'modal', 'block', 'entity', 'virtual', 'custom'].includes(String(value.kind))) { return false; }
 
   return !('parameters' in value) || isParameters(value.parameters);
 }

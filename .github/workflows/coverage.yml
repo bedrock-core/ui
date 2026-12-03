@@ -72,3 +72,18 @@ jobs:
           path: ui/packages/flexbox/coverage/
           if-no-files-found: warn
           retention-days: 14
+
+  lint-package:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'renovate/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bedrock-core/.github/.github/actions/setup-yarn@main
+        with:
+          lockfile: yarn.lock
+      - run: yarn install --immutable
+      - run: yarn test:lint

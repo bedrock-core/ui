@@ -4,9 +4,10 @@
  * `container_type: container` on an entity's `minecraft:inventory` is the only
  * one that routes to the chest screen, so an entity-hosted screen opens as a
  * chest; a block's `minecraft:block_entity.container` opens the data-driven
- * container screen instead. The two are the same screen to everything above
- * this — the same collection, the same protocol items, the same layout keys —
- * so both are hooked the same way and both mount the one router root.
+ * container screen instead. Native virtual containers open their own screen
+ * with the `virtual_container_items` collection. All three use the same
+ * protocol items and layout keys. Separate roots keep each native screen's
+ * controls within the item collection that screen owns.
  *
  * This module emits the addon's router and additive insertions into vanilla's
  * top-half panels. `buildContainerPack` completes those hooks with the desktop
@@ -85,8 +86,15 @@ export const CHEST_HOST: ChestHost = {
   canvas: CANONICAL_SCREEN,
 };
 
+/** Native virtual containers have their own screen and item collection. */
+export const VIRTUAL_COLLECTION = 'virtual_container_items';
+export const VIRTUAL_HOOK: ChestHook = {
+  file: 'ui/virtual_container_screen.json', namespace: 'virtual_container', target: 'panel_top_half',
+};
+
 /** What the router needs to know about a compiled screen. */
 export interface RoutedScreen {
+  readonly host?: { readonly kind: string };
   readonly name: string;
   readonly namespace: string;
   readonly layoutId: number;
@@ -204,7 +212,7 @@ const checkKeys = (screens: readonly RoutedScreen[]): void => {
 
 /**
  * The addon's hooks: its copies of vanilla's chest files, each holding one
- * modification that inserts the addon's root into the chest top half the
+ * modification that inserts the addon's collection-specific root into the top half the
  * chest root mounts. Nothing is defined in these insertions. Pack linking adds
  * the shell properties and resolves helper names separately.
  */
@@ -217,7 +225,7 @@ const hooksOf = (addon: string, host: ChestHost): PlacedDocument[] => host.hooks
         {
           array_name: 'controls',
           operation: 'insert_back',
-          value: [{ [`${addon}@${host.routerNamespace}.${addon}_root`]: {} }],
+          value: [{ [`${addon}@${host.routerNamespace}.${addon}_${hook.namespace === VIRTUAL_HOOK.namespace ? 'virtual_root' : 'root'}`]: {} }],
         },
       ],
     },
@@ -284,6 +292,7 @@ export const chestRouter = (screens: readonly RoutedScreen[], addon: string, hos
   const [sentinelSlot] = SENTINEL_SLOTS;
 
   for (const screen of screens) {
+    const screenCollection = screen.host?.kind === 'virtual' ? VIRTUAL_COLLECTION : collection;
     const mounted: ControlEntry[] = [
       ...screen.hasBackdrop
         ? [{ [`backdrop@${screen.namespace}.${BACKDROP_DEFINITION}`]: {} }]
@@ -297,17 +306,31 @@ export const chestRouter = (screens: readonly RoutedScreen[], addon: string, hos
       { 'chrome@core_ui_chest.chrome': { $cursor_visual_layer: contentLayer(screen.document) + 1 } },
     ];
 
-    router[`${addon}_gate_${screen.name}`] = gate(collection, `(${claimed} and (#layout = ${screen.layoutId}))`, mounted, 5);
-    router[`${addon}_host_${screen.name}`] = indexHost(`gate@${ns}.${addon}_gate_${screen.name}`, collection, sentinelSlot);
+    router[`${addon}_gate_${screen.name}`] = gate(screenCollection, `(${claimed} and (#layout = ${screen.layoutId}))`, mounted, 5);
+    router[`${addon}_host_${screen.name}`] = indexHost(`gate@${ns}.${addon}_gate_${screen.name}`, screenCollection, sentinelSlot);
   }
 
-  // The addon's root fills the screen like the chest root does; only the host
-  // whose gate is open draws anything.
+  // Native screens only own their own container collection. Keep the other
+  // collection's controls out of the instantiated tree, including hidden gates.
   router[`${addon}_root`] = {
     type: 'panel',
     size: ['100%', '100%'],
-    controls: screens.map(screen => ({ [`${screen.name}@${ns}.${addon}_host_${screen.name}`]: {} })),
+    controls: screens.filter(screen => screen.host?.kind !== 'virtual')
+      .map(screen => ({ [`${screen.name}@${ns}.${addon}_host_${screen.name}`]: {} })),
   };
 
-  return { hooks: hooksOf(addon, host), router, routerFile: routerFileOf(addon, host) };
+  if (screens.some(screen => screen.host?.kind === 'virtual')) {
+    router[`${addon}_virtual_root`] = {
+      type: 'panel',
+      size: ['100%', '100%'],
+      controls: screens.filter(screen => screen.host?.kind === 'virtual')
+        .map(screen => ({ [`${screen.name}@${ns}.${addon}_host_${screen.name}`]: {} })),
+    };
+  }
+
+  const hooks = screens.some(screen => screen.host?.kind === 'virtual') && !host.hooks.some(hook => hook.file === VIRTUAL_HOOK.file)
+    ? [...host.hooks, VIRTUAL_HOOK]
+    : host.hooks;
+
+  return { hooks: hooksOf(addon, { ...host, hooks }), router, routerFile: routerFileOf(addon, host) };
 };

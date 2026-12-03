@@ -30,7 +30,7 @@ export {
 export type { ScreenMetadata, ScreenParameter, ScreenParameters } from './render/metadata';
 export { observeRenderLifecycle, renderSession } from './render/notifications';
 export type { RenderSession, RenderEndReason, RenderLifecycleEvent, RenderLifecycleListener } from './render/notifications';
-export { endRender } from './render/control';
+export { endRender, releaseRender } from './render/control';
 export type { EndRenderOptions } from './render/control';
 export { withActionMetadata } from './render/actions';
 export type { ActionMetadataFactory, ActionMetadataContext } from './render/actions';

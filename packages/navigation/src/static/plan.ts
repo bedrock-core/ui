@@ -122,7 +122,10 @@ export function readBodyTrees(children: readonly JSX.Element[], bodies: readonly
 
       if (element.type === 'button') {
         const handler = element.props.onPress;
-        const description: unknown = typeof handler === 'function' ? Reflect.get(handler, LINK_ACTION) : undefined;
+
+        if (typeof handler !== 'function') { continue; }
+
+        const description: unknown = Reflect.get(handler, LINK_ACTION);
         const link = isLinkAction(description) ? description : undefined;
 
         presses.push({ id: `${body.id}/${presses.length}`, body, element, link });

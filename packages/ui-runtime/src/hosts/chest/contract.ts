@@ -164,6 +164,14 @@ export const STATE_PROPERTY = 'core:ui_state';
  */
 export const BLOCK_SLOT_LIMIT = 54;
 
+/** Entire native allocation, including routing, controls and live-value channels. */
+export const VIRTUAL_SLOT_LIMIT = 54;
+
+export const virtualCapacityError = (name: string, size: number): ContainerScreenError =>
+  new ContainerScreenError(
+    `Virtual screen "${name}" needs ${size} container slots. Virtual containers require 1..${VIRTUAL_SLOT_LIMIT} slots, including the routing sentinel, buttons, item cells and live-value channels.`,
+  );
+
 /**
  * A block-hosted screen that does not fit its block, said once for the build
  * and the runtime alike: the build refuses to compile one, and

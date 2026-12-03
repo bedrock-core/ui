@@ -95,17 +95,15 @@ export function Switch(
   const own = label === undefined ? layout : {};
 
   const mechanism = useMechanism('Toggle');
-  const control = mechanism === 'field' || mechanism === 'change'
+  const control = mechanism === 'field'
     ? (
         <PrimitiveToggle
           testId={testId}
           testRole={testRole}
           testName={testName}
           {...{ __testRole: 'checkbox', __testName: label }}
-          name={mechanism === 'field' ? named(name, label) : name}
+          name={named(name, label)}
           defaultValue={defaultValue}
-          on={on}
-          onChange={onChange}
           enabled={enabled}
           backgroundPressed={backgroundPressed}
           {...box}

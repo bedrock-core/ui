@@ -1,4 +1,6 @@
 import { hostFor, requireOwner } from '../../hosts';
+import { containerHost, containerRoot } from '../../components/Container';
+import { ContainerScreenError } from '../types';
 import { isControlled } from '../../components/control';
 import { isTextElementType } from '../../components/Text';
 import type { JSX } from '../../jsx';
@@ -71,6 +73,10 @@ function prepareTree(element: JSX.Element, owner: Owner, compiled?: boolean, run
   // absorb: a compiled screen has no player to show it to, and a form has no
   // entity to belong to.
   requireOwner(host, owner);
+
+  if (host.id === 'chest' && owner.kind === 'player' && containerHost(containerRoot(expanded))?.kind !== 'virtual') {
+    throw new ContainerScreenError('An entity or block `<Container>` cannot be shown with render(). Use createContainerScreen(), or declare `<Container virtual>` for render().');
+  }
 
   // Phase 2: Compute layout using flexbox algorithm
   // Resolves sizes and x/y positions to absolute Pocket-space texels

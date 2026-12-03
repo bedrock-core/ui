@@ -26,6 +26,8 @@ export {
 
 /** What one poll runs against: a session, seen from the drawn range. */
 export interface PollHost {
+  /** Native actor when the host identifies each change directly. */
+  readonly actor?: Player;
   readonly container: ItemContainer;
   /** The entity or block that owns the screen, handed to slot handlers as their host. */
   readonly host: ScreenHost;

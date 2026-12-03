@@ -281,14 +281,16 @@ __metadata:
     "@bedrock-core/ui-runtime": "workspace:*"
     "@minecraft/common": "npm:*"
     "@minecraft/server": "npm:*"
+    "@minecraft/vanilla-data": "npm:*"
     eslint: "npm:*"
     typescript: "npm:*"
     vitest: "npm:*"
   peerDependencies:
     "@bedrock-core/i18n": ^0.3.0
-    "@bedrock-core/server-runtime": ^0.3.0
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+    "@bedrock-core/server-runtime": ^0.3.0 || ^0.4.0
+    "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
   peerDependenciesMeta:
     "@bedrock-core/i18n":
       optional: true
@@ -319,6 +321,7 @@ __metadata:
     "@bedrock-core/i18n": "npm:^0.3.0"
     "@bedrock-core/navigation": "workspace:*"
     "@bedrock-core/ui-runtime": "workspace:*"
+    "@minecraft/vanilla-data": "npm:*"
     eslint: "npm:*"
     typescript: "npm:*"
     vitest: "npm:*"
@@ -364,13 +367,15 @@ __metadata:
     "@minecraft/common": "npm:*"
     "@minecraft/server": "npm:*"
     "@minecraft/server-ui": "npm:*"
+    "@minecraft/vanilla-data": "npm:*"
     eslint: "npm:*"
     typescript: "npm:*"
     vitest: "npm:*"
   peerDependencies:
     "@bedrock-core/i18n": ^0.3.0
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+    "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
   peerDependenciesMeta:
     "@bedrock-core/i18n":
       optional: true
@@ -387,6 +392,7 @@ __metadata:
     "@minecraft/common": "npm:*"
     "@minecraft/server": "npm:*"
     "@minecraft/server-ui": "npm:*"
+    "@minecraft/vanilla-data": "npm:*"
     "@vitest/coverage-v8": "npm:*"
     eslint: "npm:*"
     opentype.js: "npm:*"
@@ -394,8 +400,9 @@ __metadata:
     vitest: "npm:*"
   peerDependencies:
     "@bedrock-core/i18n": ^0.3.0
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+    "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
     vitest: ^4.1.5
   peerDependenciesMeta:
     "@bedrock-core/i18n":
@@ -419,26 +426,27 @@ __metadata:
     "@changesets/changelog-github": "npm:^0.7.0"
     "@changesets/cli": "npm:3.0.3"
     "@eslint/css": "npm:^1.2.0"
-    "@eslint/js": "npm:^10.0.1"
-    "@eslint/json": "npm:^1.2.0"
+    "@eslint/js": "npm:*"
+    "@eslint/json": "npm:*"
     "@eslint/markdown": "npm:^8.0.1"
     "@minecraft/common": "npm:*"
     "@minecraft/server": "npm:*"
     "@minecraft/server-ui": "npm:*"
     "@minecraft/vanilla-data": "npm:*"
-    "@stylistic/eslint-plugin": "npm:^5.10.0"
+    "@stylistic/eslint-plugin": "npm:*"
     "@types/node": "npm:*"
-    "@vitest/coverage-v8": "npm:^4.1.5"
-    eslint: "npm:^10.3.0"
-    eslint-plugin-react-hooks: "npm:7.1.1"
-    typescript: "npm:^6.0.3"
-    typescript-eslint: "npm:^8.59.2"
+    "@vitest/coverage-v8": "npm:*"
+    eslint: "npm:*"
+    eslint-plugin-react-hooks: "npm:*"
+    typescript: "npm:*"
+    typescript-eslint: "npm:*"
     typescript-native: "npm:typescript@7.1.0-beta"
-    vitest: "npm:^4.1.5"
+    vitest: "npm:*"
   peerDependencies:
     "@bedrock-core/i18n": ^0.3.0
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+    "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
     eslint: ^10.3.0
     eslint-plugin-react-hooks: 7.1.1
   peerDependenciesMeta:

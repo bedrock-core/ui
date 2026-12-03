@@ -6,12 +6,13 @@ import {
 } from '@bedrock-core/ui-runtime/compile';
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { checkLiveness } from '../../compile';
+import { compileClientBehavior, hasClientBehavior } from '../../client-actions';
 import { staticTable, wantsStatic, type StaticScreen } from '../../static';
 import { BACKDROP_DEFINITION, type FaceDocument, faceOf, facesNamespaceOf } from '../../face';
 import { fill } from '../../fill';
 import type { Control, Document } from '../../jsonui';
 import { MODAL_COLLECTION } from '../../connectors/form';
-import type { Addressing } from '../../nodes/utils/types';
+import type { Addressing, IrNode } from '../../nodes/utils/types';
 import { toIr } from '../../toIr';
 import { langOf, type ScreenLang } from '../../lang';
 import { carriedPositions, drawnPerLook, looksOf } from '../../looks';
@@ -34,6 +35,8 @@ import { TestMetadataCollector, type ScreenTestMetadata } from '../../testing';
 export interface FormScreenSpec {
   /** Emit a semantic sidecar for development tooling; emitted UI is unchanged. */
   testMetadata?: boolean;
+  /** Read the JSON companion for an authored resource-pack texture when needed. */
+  readTextureMetadata?: (texture: string) => unknown;
   /** Screen name from the file name, e.g. `home`. */
   name: string;
   /** The addon's namespace, e.g. `drav0011_shop`. */
@@ -188,8 +191,6 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
     throw new ContainerScreenError('`<Container>` is a container screen; compile it with compileScreen().');
   }
 
-  if (host.id === 'experimental-ore-ui') { throw new Error('Compile <Experimental_OreUI> with compileExperimentalOreScreen().'); }
-
   const modal = host.id === 'form-modal';
 
   if (modal) {
@@ -243,15 +244,20 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
 
   const addressing = modal ? modalAddressing(allocateModal(tree, visibles)) : actionAddressing(entries, tree);
   const testing = spec.testMetadata === true ? new TestMetadataCollector() : undefined;
+  const clientNodes = new Map<JSX.Element, IrNode>();
   const ir = toIr(formRoot(tree), addressing, {
-    ...testing === undefined ? {} : { onNode: testing.onNode },
+    onNode(element, node): void {
+      testing?.onNode(element, node);
+
+      if (hasClientBehavior(element)) { clientNodes.set(element, node); }
+    },
     namespace,
     faces: facesNamespaceOf(spec.namespace),
     collection: modal ? MODAL_COLLECTION : FORM_COLLECTION,
   });
   const face = faceOf(ir);
   const title = formTitleFor(namespace);
-  const document = fill(face, FORM_EMIT, title);
+  const document = fill(face, FORM_EMIT, title, document => compileClientBehavior(tree, clientNodes, document, spec.readTextureMetadata));
 
   return {
     name: spec.name,

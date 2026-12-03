@@ -1,4 +1,5 @@
 import { childElements } from '../core/guards';
+import type { ClientAction } from '../core/client-action';
 import type { FunctionComponent, JSX } from '../jsx';
 import { type ControlProps, withControl } from './control';
 
@@ -92,6 +93,8 @@ export interface SwapProps extends ControlProps {
   exclusive?: boolean;
   /** Which state the screen opens in. Off by default. */
   defaultOn?: boolean;
+  /** A client action to run when pressed. */
+  onPress?: ClientAction;
   children?: JSX.Node;
 }
 
@@ -125,7 +128,7 @@ const isLook = (element: JSX.Element): boolean => {
 };
 
 const SwapRoot: FunctionComponent<SwapProps> = (
-  { id, group, index, exclusive, defaultOn, passive, hug, caption, inputs, children, ...layout }: SwapProps,
+  { id, group, index, exclusive, defaultOn, onPress, passive, hug, caption, inputs, children, ...layout }: SwapProps,
 ): JSX.Element => ({
   type: SWAP_SLOT_TYPE,
   props: {
@@ -135,6 +138,7 @@ const SwapRoot: FunctionComponent<SwapProps> = (
     index,
     exclusive,
     defaultOn,
+    ...onPress === undefined ? {} : { __clientAction: onPress },
     ...passive === true ? { passive: true } : {},
     ...hug === true ? { __hug: true } : {},
     children: [

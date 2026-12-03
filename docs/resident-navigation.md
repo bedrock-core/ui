@@ -10,7 +10,7 @@
 | `@bedrock-core/ui-compiler` | Generic selection masks and native input emission |
 | `@bedrock-core/navigation` | Route definitions, state reducers, context planning, checkpointing, refs and Back policy |
 | `@bedrock-core/navigation/runtime` | Custom factories using the shared stack/tab routers, pure navigator layouts and destination host support |
-| `@bedrock-core/navigation/core` | Core discovery, host registration and cross-addon transport |
+| `@bedrock-core/navigation/core` | @bedrock-core discovery, host registration and cross-addon transport |
 
 The main UI entry point retains `render()`. Navigation does not own another renderer or native host.
 

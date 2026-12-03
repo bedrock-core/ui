@@ -101,3 +101,45 @@ it('round-trips the complete destination through two independent realm engines a
   expect(openA).toHaveBeenCalledTimes(2);
   expect(openB).toHaveBeenCalledTimes(1);
 });
+
+it('waits for the source virtual container to close before opening another realm', async () => {
+  const a = await realm('virtual-realm-a');
+  const runtime = await import('@bedrock-core/ui-runtime');
+  const { installVirtualContainers, virtualPlayer } = await import('../../../ui-runtime/src/__fixtures__/virtualContainer');
+  const native = installVirtualContainers();
+
+  Object.assign(player, virtualPlayer(player.id));
+  const Virtual = () => runtime.Container({ virtual: true });
+
+  runtime.registerCompiledScreen(Virtual, {
+    key: 'virtual-a:inventory', kind: 'virtual', title: '',
+    container: { namespace: 'virtual_a', layoutId: 1, size: 1 },
+  });
+  a.service.register({ key: 'virtual-a:inventory', kind: 'virtual' }, viewer => runtime.render(Virtual, viewer));
+
+  const b = await realm('virtual-realm-b');
+  const openB = vi.fn(() => true);
+
+  b.service.register({ key: 'virtual-b:destination', kind: 'custom' }, openB);
+
+  try {
+    expect(await a.api.navigateAsync('virtual-a:inventory', player)).toBe(true);
+    const opening = a.api.navigateAsync('virtual-b:destination', player);
+
+    expect(native.screens[0].closeRequests).toBe(1);
+    expect(openB).not.toHaveBeenCalled();
+    native.screens[0].finishClose(player);
+    expect(await opening).toBe(true);
+    expect(openB).toHaveBeenCalledTimes(1);
+    expect(a.api.navigationSnapshot(player)).toEqual({ history: [] });
+    expect(b.api.navigationSnapshot(player).history).toEqual([{ key: 'virtual-a:inventory' }]);
+  } finally {
+    runtime.endRender(player);
+
+    for (const screen of native.screens) {
+      for (const viewer of screen.viewers) { screen.finishClose(viewer); }
+    }
+
+    native.restore();
+  }
+});

@@ -17,15 +17,14 @@ import type { NamedContainer } from '../entity/container';
  */
 
 /**
- * What a container screen belongs to: the custom entity or the custom block a
- * player opened it from. Both carry the screen's container, its state and its
- * place in the world, so a handler reads either the same way.
+ * The owner supplied to container handlers. A world container supplies its
+ * entity or block, and a virtual container supplies its player.
  */
 export type ScreenHost = Entity | Block;
 export interface UiEvent {
   /** The player the event is about. Never invalid: the runtime checks before calling. */
   readonly player: Player;
-  /** The entity or block that owns the screen, on a host whose screens belong to one. */
+  /** The owning entity/block, or the player of a virtual container. */
   readonly host?: ScreenHost;
   /**
    * The screen's own cells, on a host that has any — the vanilla `Container`
@@ -49,11 +48,11 @@ export interface UiEvent {
 export type PressEvent = UiEvent;
 
 /**
- * Something that happened on a screen an entity or a block owns, so the host is
- * always there — the screen's own state, its container and its world position
- * all hang off it.
+ * A container event with its owner and the author's named cells.
  */
 export interface ContainerEvent extends UiEvent {
+  /** Native virtual-container closure reason, when this is a close event. */
+  readonly reason?: string;
   readonly host: ScreenHost;
   readonly container: NamedContainer<string>;
 }

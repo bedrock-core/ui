@@ -306,7 +306,7 @@ export interface ClientNavigationOptions {
 }
 
 export interface StaticNavigationOptions {
-  /** Default resolves this bundle's own entries. Core adds discovery and cross-addon transport to the same navigation tree. */
+  /** Default resolves this bundle's own entries. @bedrock-core adds discovery and cross-addon transport to the same navigation tree. */
   readonly adapter?: NavigationAdapter;
   readonly clientNavigation?: ClientNavigationOptions;
   /** Default caller-or-close for goBack. Native form cancellation dismisses the host. Server actions retain confirmed history. */

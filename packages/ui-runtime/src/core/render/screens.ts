@@ -44,8 +44,6 @@ import { registerScreenMetadata, screenMetadataOf, type ScreenMetadata } from '.
  * an inference miss the build could not see and is reported to the caller.
  */
 export interface CompiledSnapshot {
-  /** Experimental Ore layout and fixed native action allocation. */
-  readonly ore?: import('../../hosts/ore/contract').OreLayout;
   /** Compiler-detected text positions. */
   readonly texts: readonly number[];
   /** Portable compilation data owned by optional component libraries. */
@@ -75,6 +73,8 @@ export interface CompiledSnapshot {
  * derived from the other, since an addon namespace may contain the separator.
  */
 export interface CompiledScreen {
+  /** Allocation of a player-owned virtual container. Includes routing and live-value slots. */
+  readonly container?: CompiledContainer;
   readonly kind?: ScreenMetadata['kind'];
   readonly parameters?: ScreenMetadata['parameters'];
   /** `<addon>:<name>` — the screen's public key. */
@@ -83,6 +83,12 @@ export interface CompiledScreen {
   readonly title: string;
   /** What the build baked: carried-visible ordinals, shape fingerprint, strings. */
   readonly snapshot?: CompiledSnapshot;
+}
+
+export interface CompiledContainer {
+  readonly namespace: string;
+  readonly layoutId: number;
+  readonly size: number;
 }
 
 /** Component -> the title its compiled layout is picked by, and what was baked. */
@@ -133,6 +139,17 @@ export function registerCompiledScreen(screen: FunctionComponent, record: Compil
   byKey.set(record.key, { screen, record });
   registerScreenMetadata({ key: record.key, kind: record.kind ?? 'action',
     ...record.parameters === undefined ? {} : { parameters: record.parameters } }, screen);
+
+  if (record.container !== undefined) {
+    registerContainerLooks(screen, record.snapshot?.looks ?? [], record.snapshot?.texts ?? []);
+  }
+}
+
+/** The complete registration for a component or an element rendering it. */
+export function compiledRecordOf(root: unknown): CompiledScreen | undefined {
+  const component = componentOf(root);
+
+  return component === undefined ? undefined : compiled.get(component);
 }
 
 const containerLooks = new WeakMap<FunctionComponent, readonly VariantTable[]>();

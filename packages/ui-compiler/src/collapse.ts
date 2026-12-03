@@ -15,7 +15,7 @@ const topLeft = (control: Control): boolean => control.anchor_from === 'top_left
 
 /** Content-sized parents and stacks depend on their direct children's boxes. */
 const fixedParent = (control: Control): boolean => plainPanel(control)
-  && control.size !== undefined && control.size.every(value => typeof value === 'number'
+  && Array.isArray(control.size) && control.size.every(value => typeof value === 'number'
     || /^\d+(?:\.\d+)?%$/.test(value));
 
 interface FixedControl extends Control {

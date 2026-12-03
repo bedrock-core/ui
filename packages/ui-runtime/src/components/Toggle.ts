@@ -8,7 +8,7 @@ import { MODAL_TOGGLE_SLOT_TYPE } from '../core/fields';
 import { useMechanism } from '../hooks/useMechanism';
 import { useState } from '../hooks/useState';
 import { Button } from './Button';
-import type { FieldChange } from './liveField';
+import type { UiEvent } from '../core/events';
 
 interface NativeToggleProps extends FormControlBase, StateBackgroundProps {
   /** Initial on/off state. Defaults to `false`. */
@@ -67,10 +67,10 @@ const nativeToggle = ({
 export interface ToggleProps extends Omit<NativeToggleProps, 'name'> {
   /** Result key inside a `<Form>`, where it is required; unused where a press is the answer. */
   name?: string;
-  /** The state, held by the caller on a live or press-based screen. */
+  /** The state, held by the caller on a press-based screen. */
   on?: boolean;
   /** Called with the new state, where a press reaches script. */
-  onChange?: FieldChange<boolean>;
+  onChange?: (on: boolean, event: UiEvent) => void | Promise<void>;
 }
 
 /**
@@ -87,17 +87,6 @@ export const Toggle: FunctionComponent<ToggleProps> = ({ on, onChange, ...props 
   }
 
   const current = on ?? internal;
-
-  if (mechanism === 'change') {
-    const element = nativeToggle({ ...props, name: props.name ?? '' });
-
-    return { ...element, nativeArgs: { ...element.nativeArgs, value: current,
-      onChange: async (value: boolean, event: import('../core/events').UiEvent): Promise<void> => {
-        await onChange?.(value, event);
-        setInternal(value);
-      },
-    } };
-  }
 
   const { name: _name, defaultValue: _default, checkedBackground, checkedHover, checkedLocked, ...rest } = props;
   const checkedBase = checkedBackground ?? rest.background;

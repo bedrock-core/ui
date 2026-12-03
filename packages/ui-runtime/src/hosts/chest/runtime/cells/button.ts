@@ -50,7 +50,7 @@ const press = (host: PollHost, entry: SlotEntry, before: ItemStack, after: ItemS
   // A player's own item placed where the transport was goes back to them
   // rather than being overwritten.
   if (after !== undefined && !host.items.isOwned(after)) {
-    give(host.drops[0] ?? host.viewers[0], after);
+    give(host.actor ?? host.drops[0] ?? host.viewers[0], after);
   }
 
   if (left > 0) {
@@ -62,7 +62,7 @@ const press = (host: PollHost, entry: SlotEntry, before: ItemStack, after: ItemS
   resync(host.container, host.watch, [slot]);
 
   for (let count = 0; count < presses; count += 1) {
-    const dropper = host.drops.shift();
+    const dropper = host.actor ?? host.drops.shift();
 
     if (dropper === undefined) {
       host.waiting.set(slot, (host.waiting.get(slot) ?? 0) + 1);
@@ -85,7 +85,7 @@ export const firePending = (host: PollHost): void => {
     const entry = host.slots.find(candidate => candidate.slot === slot);
 
     for (let count = 0; entry !== undefined && count < presses; count += 1) {
-      fire(host, entry, host.drops.shift() ?? host.viewers[0]);
+      fire(host, entry, host.actor ?? host.drops.shift() ?? host.viewers[0]);
     }
   }
 };

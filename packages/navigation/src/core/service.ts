@@ -1,13 +1,14 @@
 import type { Declaration, Installation, ModuleDeclaration, Runtime } from '@bedrock-core/server-runtime';
 import { system, world, type Player } from '@minecraft/server';
 import {
-  back, clearPlayerNavigation, closeUi, handOff, navigateAsync, openScreen, setNavigator,
+  back, clearPlayerNavigation, closeUi, handOff, navigateAsync, openScreenAsync, setNavigator,
   type NavigateOptions, type Navigated,
 } from '../runtime/navigate';
 import {
   isNavigationSnapshot, navigationRevision, navigationSnapshot, restoreNavigation,
   type ScreenLocation,
 } from '../runtime/history';
+import { releaseRender } from '@bedrock-core/ui-runtime';
 import { presentReference } from '../runtime/reference';
 import { screenParametersError, type ScreenMetadata } from '@bedrock-core/ui-runtime';
 import { ScreensRegistry } from './screens';
@@ -21,7 +22,7 @@ export interface ScreenOpenOptions extends NavigateOptions {
   readonly location: ScreenLocation;
 }
 
-/** Optional Core integration. Player history belongs to the navigation library. */
+/** Optional @bedrock-core integration. Player history belongs to the navigation library. */
 export interface ServerNavigation {
   readonly screens: ScreensRegistry;
   /** Registers an entry point and optionally the host that opens it. Returns its disposer. */
@@ -155,7 +156,12 @@ class RealmNavigation implements ServerNavigation {
 
     const api = this._core.api.createModule(screen.owner, this._api.api);
 
-    return api.open(navigationData(request)).then((accepted): Navigated => {
+    const closing = releaseRender(player);
+    const open = (): Promise<boolean> => navigationRevision(player) === revision
+      ? api.open(navigationData(request))
+      : Promise.resolve(false);
+
+    return (closing === undefined ? open() : closing.then(open)).then((accepted): Navigated => {
       if (accepted !== true || navigationRevision(player) !== revision) { return false; }
 
       handOff(player);
@@ -171,7 +177,7 @@ class RealmNavigation implements ServerNavigation {
   private openLocal(key: string, player: Player, options: NavigateOptions): Navigated | Promise<Navigated> {
     const open = this._openers.get(key);
 
-    if (open === undefined) { return openScreen(key, player, options); }
+    if (open === undefined) { return openScreenAsync(key, player, options); }
 
     const result = open(player, { ...options, location: {
       key, ...options.params === undefined ? {} : { params: options.params }, ...options.checkpoint,
@@ -224,7 +230,7 @@ class RealmNavigation implements ServerNavigation {
   }
 }
 
-/** Installs Core screen discovery and cross-realm transport once in this script realm. */
+/** Installs @bedrock-core screen discovery and cross-realm transport once in this script realm. */
 export function navigation(core: Runtime): ServerNavigation {
   const existing = core.service('core:navigation');
 
@@ -234,7 +240,7 @@ export function navigation(core: Runtime): ServerNavigation {
 }
 
 /**
- * Declare Core navigation alongside the addon's other owned services.
+ * Declare @bedrock-core navigation alongside the addon's other owned services.
  * Adds server side navigation, allows screens like catalog to access information about multiple addons
  */
 export function registerNavigation(): Declaration<ServerNavigation> {

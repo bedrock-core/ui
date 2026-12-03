@@ -1,4 +1,5 @@
 import { childElements } from '../core/guards';
+import type { ClientAction } from '../core/client-action';
 import type { FunctionComponent, JSX } from '../jsx';
 import { type ControlProps, withControl } from './control';
 import { PANEL_TYPE } from './Panel';
@@ -40,6 +41,8 @@ export interface DisclosureProps extends ControlProps {
   headerHeight?: number;
   /** Whether the rows show when the screen opens. Defaults to open. */
   defaultOpen?: boolean;
+  /** A client action to run when the header is pressed. */
+  onPress?: ClientAction;
   children?: JSX.Node;
 }
 
@@ -67,7 +70,7 @@ const split = (layout: JSX.Props): [JSX.Props, JSX.Props] => {
 };
 
 export const Disclosure: FunctionComponent<DisclosureProps> = (
-  { header, headerClosed, headerHeight = DEFAULT_DISCLOSURE_HEADER_HEIGHT, defaultOpen = true, children, ...layout }: DisclosureProps,
+  { header, headerClosed, headerHeight = DEFAULT_DISCLOSURE_HEADER_HEIGHT, defaultOpen = true, animationId, onPress, children, ...layout }: DisclosureProps,
 ): JSX.Element => {
   const [box, flow] = split(layout);
 
@@ -82,6 +85,8 @@ export const Disclosure: FunctionComponent<DisclosureProps> = (
       children: [
         Swap({
           testName: 'Disclosure',
+          animationId,
+          onPress,
           defaultOn: defaultOpen,
           // Above the rows, which a header with no background of its own would
           // otherwise be drawn under.
@@ -100,8 +105,6 @@ export const Disclosure: FunctionComponent<DisclosureProps> = (
           type: PANEL_TYPE,
           props: {
             ...withControl({ flexDirection: 'column', ...flow }),
-            // The header is the sibling right before this, which is the only
-            // thing a sibling lookup can reach.
             stack: true,
             follows: true,
             children: childElements(children),

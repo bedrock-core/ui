@@ -9,10 +9,12 @@ export type SelectionPanelProps = ControlProps & {
   readonly children?: JSX.Node;
   /** Server-confirmed membership within a fixed, compiled universe of indexes. */
   readonly activeIndexes?: readonly number[];
+  /** Route identity supplied by a resident client navigator. @internal */
+  readonly animationRoute?: string;
 } & ({ readonly index: number; readonly indexes?: never } | { readonly indexes: readonly number[]; readonly index?: never });
 
 /** Keeps content mounted while a native group selects which fixed panel is visible. */
-export const SelectionPanel: FunctionComponent<SelectionPanelProps> = ({ group, index, indexes, activeIndexes, children, ...layout }): JSX.Element => ({
+export const SelectionPanel: FunctionComponent<SelectionPanelProps> = ({ group, index, indexes, activeIndexes, animationRoute, children, ...layout }): JSX.Element => ({
   type: SELECTION_PAGE_SLOT_TYPE,
   props: { ...withControl(layout), selectionGroup: group, selectionIndex: index, selectionIndexes: indexes,
     ...activeIndexes === undefined
@@ -21,7 +23,7 @@ export const SelectionPanel: FunctionComponent<SelectionPanelProps> = ({ group, 
           selectionActiveIndexes: activeIndexes,
           // Keep string subtraction results textual in Bedrock's expression evaluator.
           value: { tail: `m|${activeIndexes.join('|')}|` },
-        }, children },
+        }, ...animationRoute === undefined ? {} : { __animationRoute: animationRoute }, children },
 });
 
 /** A compact membership carrier, shared by allocation and lowering. */

@@ -22,6 +22,12 @@ export function sliderValueControl(range: SliderValueRange): Control {
   };
 }
 
+/** Reads the slider's live caption inside its indexed modal row. */
+export const nativeSliderValueBindings = (): Binding[] => [
+  { binding_name: '#custom_slider_text', binding_type: 'collection', binding_collection_name: 'custom_form', binding_name_override: '#raw', binding_condition: 'always' },
+  { binding_type: 'view', source_property_name: '(0 + (#raw - (\'%.175s\' * #raw) - \': \'))', target_property_name: '#native', binding_condition: 'always' },
+];
+
 /** Formats native integer stops in authored units without converting a float to text. */
 export function sliderValueBindings({ min, max, step }: SliderValueRange): Binding[] {
   const precision = Math.max(...[min, max, step].map(decimalPlaces));
@@ -34,9 +40,7 @@ export function sliderValueBindings({ min, max, step }: SliderValueRange): Bindi
     throw new Error('Slider range exceeds exact decimal precision.');
   }
 
-  const bindings: Binding[] = [
-    { binding_name: '#custom_slider_text', binding_type: 'collection', binding_collection_name: 'custom_form', binding_name_override: '#raw', binding_condition: 'always' },
-  ];
+  const bindings = nativeSliderValueBindings();
 
   const view = (source: string, target: string): void => {
     bindings.push({ binding_type: 'view', source_property_name: source, target_property_name: target, binding_condition: 'always' });
@@ -44,7 +48,6 @@ export function sliderValueBindings({ min, max, step }: SliderValueRange): Bindi
 
   const integer = (condition: string): string => `((1 + ${condition}) - 1)`;
 
-  view('(0 + (#raw - (\'%.175s\' * #raw) - \': \'))', '#native');
   view(`((#native * ${stride}) ${origin < 0 ? '-' : '+'} ${Math.abs(origin)})`, '#unbounded');
   // Materialize comparison results before using them in native integer arithmetic.
   view(integer(`(#unbounded > ${ceiling})`), '#above_max');

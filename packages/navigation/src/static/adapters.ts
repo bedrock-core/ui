@@ -11,7 +11,7 @@ export function registerAdapter(adapter: NavigationAdapter, backend: AdapterBack
 export function adapterBackend(adapter: NavigationAdapter): AdapterBackend {
   const backend = backends.get(adapter);
 
-  if (backend === undefined) { throw new Error('Unknown navigation adapter. Use createCoreNavigationAdapter for Core transport.'); }
+  if (backend === undefined) { throw new Error('Unknown navigation adapter. Use createCoreNavigationAdapter for @bedrock-core transport.'); }
 
   return backend;
 }
