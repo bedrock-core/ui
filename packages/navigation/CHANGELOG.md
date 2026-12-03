@@ -4,13 +4,13 @@
 
 ### Minor Changes
 
-- [`094fc8a`](https://github.com/bedrock-core/ui/commit/094fc8ae4752ef96381a9cafc71df3a346ae8742) Thanks [@drav0011](https://github.com/drav0011)! - Expose typed Core hook lint tooling through `@bedrock-core/ui/eslint` and export the navigation scope hook as `useCurrentScope`.
+- [`094fc8a`](https://github.com/bedrock-core/ui/commit/094fc8ae4752ef96381a9cafc71df3a346ae8742) Thanks [@drav0011](https://github.com/drav0011)! - Expose typed @bedrock-core hook lint tooling through `@bedrock-core/ui/eslint` and export the navigation scope hook as `useCurrentScope`.
   
   Publish shared resource packs for minor releases and changed patch assets, retaining the existing artifact for unchanged patches.
   
   Connect cross-addon navigation through peer modules with observable screen metadata and runtime-owned cleanup. Use Observable's `Signal`, `NativeSignal`, and `toSignal` in `useEvent` to forward native filters and release each registration.
 
-- [`3f44a2d`](https://github.com/bedrock-core/ui/commit/3f44a2dffc352ddfa57d251b2652d454c69648e3) Thanks [@drav0011](https://github.com/drav0011)! - Publish per-Runtime navigation API declarations through a checked contract generated during build and packaging, and expose registerNavigation for explicit Core installation. Include the prepared runtime wrapper in the package while keeping generation receipts out of the archive.
+- [`3f44a2d`](https://github.com/bedrock-core/ui/commit/3f44a2dffc352ddfa57d251b2652d454c69648e3) Thanks [@drav0011](https://github.com/drav0011)! - Publish per-Runtime navigation API declarations through a checked contract generated during build and packaging, and expose registerNavigation for explicit @bedrock-core installation. Include the prepared runtime wrapper in the package while keeping generation receipts out of the archive.
 
 - [`3f44a2d`](https://github.com/bedrock-core/ui/commit/3f44a2dffc352ddfa57d251b2652d454c69648e3) Thanks [@drav0011](https://github.com/drav0011)! - Publish screen metadata and read compatible provider datasets through one installed registry accessor. Use the shared ScreenMetadata type throughout Navigation. Keep the public navigation API focused on opening screens and cancel deferred publication during cleanup.
 
@@ -53,7 +53,7 @@
 
 - [`a2c336d`](https://github.com/bedrock-core/ui/commit/a2c336d8f344aa29b5ce41c0490ebb1c6337de56) Thanks [@drav0011](https://github.com/drav0011)! - Use destination snapshots as the navigation history for Back and host transfers. Compiled reference tables supply data-only screens; `navigation(core)` handles screen ownership and cross-realm routing.
 
-- [`a2c336d`](https://github.com/bedrock-core/ui/commit/a2c336d8f344aa29b5ce41c0490ebb1c6337de56) Thanks [@drav0011](https://github.com/drav0011)! - Provide static navigators, route links and whole-host navigation through `@bedrock-core/navigation` and `@bedrock-core/ui/navigation`. The optional `@bedrock-core/navigation/core` entry point provides Core screen discovery, host openers, compiled reference presentation and cross-realm transport.
+- [`a2c336d`](https://github.com/bedrock-core/ui/commit/a2c336d8f344aa29b5ce41c0490ebb1c6337de56) Thanks [@drav0011](https://github.com/drav0011)! - Provide static navigators, route links and whole-host navigation through `@bedrock-core/navigation` and `@bedrock-core/ui/navigation`. The optional `@bedrock-core/navigation/core` entry point provides @bedrock-core screen discovery, host openers, compiled reference presentation and cross-realm transport.
   
   Expose generic render lifecycle notifications, screen metadata, selection panels and compiled action descriptions from the UI runtime. Plain rendering remains independent of navigation. `renderDestination()` in `@bedrock-core/navigation/runtime` preserves logical destination context in asynchronous host openers.
   
@@ -63,7 +63,7 @@
 
 - [`a2c336d`](https://github.com/bedrock-core/ui/commit/a2c336d8f344aa29b5ce41c0490ebb1c6337de56) Thanks [@drav0011](https://github.com/drav0011)! - Compile bounded native navigation with shared page bodies, persistent selection owners, localized hitboxes and server-confirmed action context.
 
-- [`a2c336d`](https://github.com/bedrock-core/ui/commit/a2c336d8f344aa29b5ce41c0490ebb1c6337de56) Thanks [@drav0011](https://github.com/drav0011)! - Provide static stack and top-tab navigators, typed route links and hooks, player-scoped container refs, and an integrated Core transport adapter. Share resident page bodies across a bounded native context graph, confirm logical history before server actions, and retain nested state across server checkpoints.
+- [`a2c336d`](https://github.com/bedrock-core/ui/commit/a2c336d8f344aa29b5ce41c0490ebb1c6337de56) Thanks [@drav0011](https://github.com/drav0011)! - Provide static stack and top-tab navigators, typed route links and hooks, player-scoped container refs, and an integrated @bedrock-core transport adapter. Share resident page bodies across a bounded native context graph, confirm logical history before server actions, and retain nested state across server checkpoints.
   
   Expose generic expanded-tree composition, library compilation data and render refresh controls. Preserve conditional native inputs, stateful button faces and semantic test targets in compiled navigation layouts.
 

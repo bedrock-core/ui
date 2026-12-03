@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Bedrock Core UI test metadata",
+  "title": "@bedrock-core UI test metadata",
   "description": "Build-time semantic metadata and exact UI file hashes for external tools.",
   "type": "object",
   "required": ["schemaVersion", "producer", "files", "screens"],

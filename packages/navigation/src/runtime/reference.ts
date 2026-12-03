@@ -47,7 +47,7 @@ export interface ScreenReference {
  */
 export type ReferenceTarget = { readonly to: string; readonly params?: Readonly<Record<string, unknown>>; readonly replace?: true } | { readonly back: true } | null;
 
-/** This bundle's compiled screens, as the wire table published through Core. */
+/** This bundle's compiled screens, as the wire table published through @bedrock-core. */
 export function screenReferences(): Readonly<Record<string, ScreenReference>> {
   const screens: Record<string, ScreenReference> = {};
 

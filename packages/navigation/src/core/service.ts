@@ -22,7 +22,7 @@ export interface ScreenOpenOptions extends NavigateOptions {
   readonly location: ScreenLocation;
 }
 
-/** Optional Core integration. Player history belongs to the navigation library. */
+/** Optional @bedrock-core integration. Player history belongs to the navigation library. */
 export interface ServerNavigation {
   readonly screens: ScreensRegistry;
   /** Registers an entry point and optionally the host that opens it. Returns its disposer. */
@@ -230,7 +230,7 @@ class RealmNavigation implements ServerNavigation {
   }
 }
 
-/** Installs Core screen discovery and cross-realm transport once in this script realm. */
+/** Installs @bedrock-core screen discovery and cross-realm transport once in this script realm. */
 export function navigation(core: Runtime): ServerNavigation {
   const existing = core.service('core:navigation');
 
@@ -240,7 +240,7 @@ export function navigation(core: Runtime): ServerNavigation {
 }
 
 /**
- * Declare Core navigation alongside the addon's other owned services.
+ * Declare @bedrock-core navigation alongside the addon's other owned services.
  * Adds server side navigation, allows screens like catalog to access information about multiple addons
  */
 export function registerNavigation(): Declaration<ServerNavigation> {

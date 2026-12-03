@@ -14,7 +14,7 @@ import { ensureNavigationLifecycle, expectNavigationRender } from './lifecycle';
  * Resolves compiled screen keys through a replaceable host driver.
  *
  * The default driver opens this bundle's components and static references.
- * Core integration adds owner discovery and transport without making the
+ * @bedrock-core integration adds owner discovery and transport without making the
  * runtime depend on a server framework. History stores public destinations;
  * each host rebuilds its private models when a destination opens again.
  */

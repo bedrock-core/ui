@@ -96,7 +96,7 @@ function compilerSource(context, ruleName) {
           names.add(name);
           bindings.set(hook, name);
           // Reducer dispatch commits and schedules the same way as a state
-          // setter in Core. Give update diagnostics that tuple contract too.
+          // setter in @bedrock-core. Give update diagnostics that tuple contract too.
           const contract = hook === 'useReducer' && ruleName.startsWith('set-state-') ? 'useState' : hook;
 
           imports.push(contract + ' as ' + name);

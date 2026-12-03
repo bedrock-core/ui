@@ -17,7 +17,7 @@ export interface CoreNavigationAdapter extends NavigationAdapter { readonly scre
 const adapters = new WeakMap<Runtime, CoreNavigationAdapter>();
 const isCoreScreen = (value: OwnedScreen | undefined): value is CoreOwnedScreen => value !== undefined && /^[^:]+:.+$/.test(value.key);
 
-/** Connects the normal route tree to Core discovery and cross-addon transport once per Runtime. */
+/** Connects the normal route tree to @bedrock-core discovery and cross-addon transport once per Runtime. */
 export function createCoreNavigationAdapter(core: Runtime): CoreNavigationAdapter {
   const existing = adapters.get(core);
 
