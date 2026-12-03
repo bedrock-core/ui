@@ -42,7 +42,7 @@ export function virtualContainerApi(): VirtualContainerApi {
   const close: unknown = Reflect.get(world.afterEvents, 'virtualContainerClose');
 
   if (manager === undefined || change === undefined || close === undefined) {
-    throw new ContainerScreenError('Virtual containers require Minecraft Preview 26.70.24 or later and the beta @minecraft/server API.');
+    throw new ContainerScreenError('Virtual containers require Minecraft Preview 26.70.24 or later and the beta @minecraft/server API. Enable Beta APIs in the world and request the beta module version in the behavior pack manifest.');
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- optional native members use the documented beta API contract
