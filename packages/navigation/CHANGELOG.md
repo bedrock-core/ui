@@ -1,5 +1,22 @@
 # @bedrock-core/navigation
 
+## 0.15.0
+
+### Minor Changes
+
+- [#22](https://github.com/bedrock-core/ui/pull/22) [`3861e83`](https://github.com/bedrock-core/ui/commit/3861e83b86b22e9d31f0eb0acc256e0ee2ed89cc) Thanks [@drav0011](https://github.com/drav0011)! - Add compiled client-side UI animations. Attach tracks for opacity, position, size, color, clipping, UV motion, FPS flipbooks, or Aseprite playback to control props. Group tracks with `Animation.clip()` and compose timing with 32 easings, delays, waits, sequences, and reversible steps. Use `Animation.clamp()` to bound numeric endpoints.
+  
+  Start and reset playback with client presses or native state changes, replay clips on resident routes, and scrub clips with stepped modal sliders. Buttons, swaps, tab headers, and disclosure headers accept client actions through `onPress`.
+
+- [#22](https://github.com/bedrock-core/ui/pull/22) [`21a5518`](https://github.com/bedrock-core/ui/commit/21a5518505ecd2160288391debca9beb892b101e) Thanks [@drav0011](https://github.com/drav0011)! - Support compiled `<Container virtual>` screens through `render()` and navigation using the beta virtual-container API. Allocate up to 54 native slots, keep each screen on its native item collection, and return remaining author items when the container closes.
+  
+  Wait for native container closure before opening another container or form, preserve navigation history when an open fails, and cancel superseded render requests. Accept the beta `@minecraft/server` versions that expose virtual containers.
+
+### Patch Changes
+
+- Updated dependencies [[`3861e83`](https://github.com/bedrock-core/ui/commit/3861e83b86b22e9d31f0eb0acc256e0ee2ed89cc), [`21a5518`](https://github.com/bedrock-core/ui/commit/21a5518505ecd2160288391debca9beb892b101e), [`21a5518`](https://github.com/bedrock-core/ui/commit/21a5518505ecd2160288391debca9beb892b101e)]:
+  - @bedrock-core/ui-runtime@0.16.0
+
 ## 0.14.0
 
 ### Minor Changes
