@@ -425,7 +425,7 @@ __metadata:
     "@bedrock-core/ui-runtime": "workspace:*"
     "@changesets/changelog-github": "npm:^0.7.0"
     "@changesets/cli": "npm:3.0.3"
-    "@eslint/css": "npm:^1.2.0"
+    "@eslint/css": "npm:^2.0.0"
     "@eslint/js": "npm:*"
     "@eslint/json": "npm:*"
     "@eslint/markdown": "npm:^8.0.1"
@@ -958,24 +958,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@eslint/css-tree@npm:^4.0.2":
-  version: 4.0.3
-  resolution: "@eslint/css-tree@npm:4.0.3"
+"@eslint/css-tree@npm:^4.1.1":
+  version: 4.1.5
+  resolution: "@eslint/css-tree@npm:4.1.5"
   dependencies:
-    mdn-data: "npm:2.28.0"
+    mdn-data: "npm:2.38.1"
     source-map-js: "npm:^1.2.1"
-  checksum: 10c0/76f116ade659255e825e0ffab09bb3bebddc32dd336496e761b3683a4aa8dfe7b7c03980c559c83881ece1a4075869dd4499e583eddfc4c2daace8b8ad5665d3
+  checksum: 10c0/57a3b578010e1ce2ad9a8e30e4ead0956d746ae2a07f732c4bc0f66bcf01b90fa17a9f2156e30e29e201a43542283cfd11317076cf1fd4eb53bfb6950aa8aac9
   languageName: node
   linkType: hard
 
-"@eslint/css@npm:^1.2.0":
-  version: 1.2.0
-  resolution: "@eslint/css@npm:1.2.0"
+"@eslint/css@npm:^2.0.0":
+  version: 2.0.1
+  resolution: "@eslint/css@npm:2.0.1"
   dependencies:
     "@eslint/core": "npm:^1.2.1"
-    "@eslint/css-tree": "npm:^4.0.2"
-    "@eslint/plugin-kit": "npm:^0.7.1"
-  checksum: 10c0/7d5e375534dfbdbb35c723d3ffea6d268bff451bfe29684d80f076da49f91b72b6724bf4bda968db2c2b21e1ac98d9ea12e760ad534f4a2150f41d2afe5bffa3
+    "@eslint/css-tree": "npm:^4.1.1"
+    "@eslint/plugin-kit": "npm:^0.7.3"
+  checksum: 10c0/60bc9a36b7ed1844c2f69db259e5ea521d6987cd4431c57ac80f7baf56da8b474e33ae29f694ea9d51ef6332734f71247a004ef63c707fed9028b5c899ac82de
   languageName: node
   linkType: hard
 
@@ -1046,6 +1046,16 @@ __metadata:
     "@eslint/core": "npm:^1.2.1"
     levn: "npm:^0.4.1"
   checksum: 10c0/335b0c1c46fd906cb50bd5ce442b9cee18dc44342ce35c718ba4a63d1aa51d2797f16a517b2f4fe371ccd777b6862fafb2dc8195e00e69197ef4cb17ab32c01b
+  languageName: node
+  linkType: hard
+
+"@eslint/plugin-kit@npm:^0.7.3":
+  version: 0.7.3
+  resolution: "@eslint/plugin-kit@npm:0.7.3"
+  dependencies:
+    "@eslint/core": "npm:^1.2.1"
+    levn: "npm:^0.4.1"
+  checksum: 10c0/2daebaedcfbd261478e8b87dfb46d3118f48277c19eb298483ebc6f3b438e9688b86ddca13b3aeb08dfb06be00fb6073506852386aa124645c1170e7e33d140c
   languageName: node
   linkType: hard
 
@@ -3451,10 +3461,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mdn-data@npm:2.28.0":
-  version: 2.28.0
-  resolution: "mdn-data@npm:2.28.0"
-  checksum: 10c0/5cab176947487cb20a72f89ac2e4610208d78788e414093e494af6b8d03fb30bc817d3de89d141a50c755a77c8ecc839f4add81dce2a644c33c0a492c837c437
+"mdn-data@npm:2.38.1":
+  version: 2.38.1
+  resolution: "mdn-data@npm:2.38.1"
+  checksum: 10c0/886034b9f32b3fcbb765ee63a509a80a2f4865b07918f3bea379360071d60ca0ec8ed05418777df25b99171fd542dd3012f318769e72eb477d77d66c03847623
   languageName: node
   linkType: hard
 
