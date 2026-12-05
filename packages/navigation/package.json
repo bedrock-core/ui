@@ -68,9 +68,9 @@
 	"peerDependencies": {
 		"@bedrock-core/i18n": "^0.3.0",
 		"@bedrock-core/server-runtime": "^0.3.0 || ^0.4.0",
-		"@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0",
-		"@minecraft/server-ui": "*",
-		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26"
+		"@minecraft/server": "~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20",
+		"@minecraft/server-ui": "~2.2.0 || ~2.3.0 || 2.4.0-rc.1.26.70-preview.26 || 2.5.0-beta.1.26.70-preview.26 || 2.5.0-rc.1.27.0-preview.20 || 2.6.0-beta.1.27.0-preview.20",
+		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26 || 1.27.0-preview.20"
 	},
 	"peerDependenciesMeta": {
 		"@bedrock-core/i18n": {
