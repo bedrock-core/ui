@@ -1,0 +1,8 @@
+{
+  "name": "library-ui-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "field-menu": "file:field-menu"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "format_version": 3,
+  "header": {
+    "name": "Lodge RP",
+    "description": "Field menu",
+    "uuid": "a08c0e48-4fb8-565c-8b3b-3bb9bcaa7a81",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "c648ff9c-4b27-51b9-a056-983a91f14945"
+    }
+  ],
+  "namespace": "lodge"
+}

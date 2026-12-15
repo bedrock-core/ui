@@ -9,6 +9,7 @@ import { createCoreNavigationAdapter, registerNavigation, type ServerNavigation 
 import { createNavigatorFactory } from '@bedrock-core/navigation/runtime';
 import type { Runtime } from '@bedrock-core/server-runtime';
 import type { Player } from '@minecraft/server';
+import { MenuRow } from '../../ore-styled/src/MenuRow';
 
 export function declarationExample(core: Runtime, manifest: Runtime['manifest']): ServerNavigation {
   return core.register({ manifest, navigation: registerNavigation() }).navigation;
@@ -164,6 +165,21 @@ export function checkTypes(): void {
 
   void initial;
   void <Link screen={'About'} />;
+  void <Link route={'About'} />;
+  void <Link in={'Products'} route={'Product'} params={{ productId: 'iron' }} />;
+  void useLinkProps({ route: 'About' });
+  void <Link to={AboutScreen} />;
+  void <MenuRow title="About" route="About" />;
+  void <MenuRow title="Product" in="Products" route="Product" params={{ productId: 'iron' }} />;
+  void <MenuRow title="About" to={AboutScreen} />;
+  // @ts-expect-error The Product row requires its route params.
+  void <MenuRow title="Product" in="Products" route="Product" />;
+  // @ts-expect-error A client route cannot run a server interceptor.
+  void <Link route={'About'} onPress={() => {}} />;
+  // @ts-expect-error Each link has one destination.
+  void <Link route={'About'} to={AboutScreen} />;
+  // @ts-expect-error The Product route requires its params.
+  void <Link in={'Products'} route={'Product'} />;
   void <Link screen={'Catalog'} />;
   root.navigate('Catalog');
   product.navigate('RemoteProduct', { productId: 'iron' });

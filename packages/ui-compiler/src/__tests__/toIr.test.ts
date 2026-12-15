@@ -129,7 +129,7 @@ describe('toIr', () => {
 
   it('retains right and bottom edge positioning on a panel', () => {
     const doc = convert(container([
-      at('panel', [242, 178, 70, 20], {
+      at('panel', [238, 175, 70, 20], {
         __layout: { position: 'absolute', right: 8, bottom: 12, marginRight: 4, marginBottom: 3, width: 70, height: 20 },
       }),
     ], { __layout: { width: '100%', height: '100%' } }));
@@ -139,16 +139,16 @@ describe('toIr', () => {
     });
   });
 
-  it('rejects unresolved flow and padding around responsive percentages', () => {
+  it('allows fixed flow children and padding around responsive percentages', () => {
     const flowing = container([at('panel', [0, 0, 20, 20], { __layout: { width: 20, height: 20 } })], {
       __layout: { width: '100%', height: '100%' },
     });
-    expect(() => convert(flowing)).toThrow(/absolute positioning/);
+    expect(convert(flowing).root.children[0]?.rect.width).toBe(20);
 
     const padded = container([at('panel', [8, 8, 152, 80], {
       __layout: { position: 'absolute', top: 8, left: 8, width: '50%', height: 80 },
     })], { __layout: { width: '100%', height: '100%', padding: 8 } });
-    expect(() => convert(padded)).toThrow(/padded parent/);
+    expect(panel(convert(padded).root.children[0]!).native?.size).toEqual(['50% - 8px', 80]);
   });
 
   it('rejects a fixed container larger than the safe canvas', () => {

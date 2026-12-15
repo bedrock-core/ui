@@ -149,6 +149,20 @@ describe('carried visibility in an explicit stack', () => {
   });
 });
 
+const countExpression = (gate: Control | undefined, collection = 'form_buttons', address = 0): string => {
+  expect(gate?.collection_index).toBe(address);
+  expect(gate?.visible).toBe('#visible');
+  expect(gate?.bindings).toEqual([{
+    binding_type: 'collection',
+    binding_collection_name: collection,
+    binding_name: expect.any(String),
+    binding_name_override: '#visible',
+    binding_condition: 'always',
+  }]);
+
+  return gate?.bindings?.[0]?.binding_name ?? '';
+};
+
 describe('the list count on the action form', () => {
   const Screen = (): JSX.Element => ScreenRoot({ children: Panel({
     children: [
@@ -168,30 +182,21 @@ describe('the list count on the action form', () => {
     expect(compiled.snapshot.shape).toContain('int:1');
   });
 
-  it('gates every row on the counts that show it, as string equalities', () => {
-    const json = JSON.stringify(compiled.document);
-
-    // Row i shows for counts i+1..max — enumeration on proven atoms, never a
-    // numeric ordering, and fail-closed when the entry does not resolve.
-    const count = (n: number): string => `(#row_count = 'n${String(n)}')`;
-
-    expect(json).toContain(`(${count(1)} or ${count(2)} or ${count(3)})`);
-    expect(json).toContain(`(${count(2)} or ${count(3)})`);
-    expect(json).toContain(count(3));
-  });
-
-  it('seeds the gates with the count the build rendered with', () => {
-    const seeds: boolean[] = [];
+  it('reads the counts for each row directly and seeds the two populated rows', () => {
+    const rows: Control[] = [];
 
     eachControl(compiled.document, (name, control) => {
-      if (name.endsWith('_row') && typeof control.property_bag?.['#visible'] === 'boolean'
-        && JSON.stringify(control.bindings).includes('#row_count')) {
-        seeds.push(control.property_bag['#visible']);
-      }
+      if (name.endsWith('_row')) { rows.push(control); }
     });
 
-    // Two items at build: rows 0 and 1 visible, row 2 hidden until the count says so.
-    expect(seeds).toEqual([true, true, false]);
+    const count = (n: number): string => `(#form_button_text = 'n${String(n)}')`;
+
+    expect(rows.map(row => countExpression(row))).toEqual([
+      `(${count(1)} or ${count(2)} or ${count(3)})`,
+      `(${count(2)} or ${count(3)})`,
+      count(3),
+    ]);
+    expect(rows.map(row => row.property_bag?.['#visible'])).toEqual([true, true, false]);
   });
 });
 
@@ -251,17 +256,17 @@ describe('a scroll over a list', () => {
     expect(region?.collection_name).toBe('form_buttons');
 
     const [scrolls, fits] = (region?.controls ?? []).map(entry => Object.values(entry)[0]);
-    const scrollsWhen = JSON.stringify(scrolls?.bindings);
-    const fitsWhen = JSON.stringify(fits?.bindings);
+    const scrollsWhen = countExpression(scrolls);
+    const fitsWhen = countExpression(fits);
 
     for (let count = 0; count <= 5; count += 1) {
-      const term = `(#row_count = 'n${String(count)}')`;
+      const term = `(#form_button_text = 'n${String(count)}')`;
 
       expect(scrollsWhen.includes(term) !== fitsWhen.includes(term)).toBe(true);
     }
 
-    expect(fitsWhen).toContain("(#row_count = 'n0')");
-    expect(scrollsWhen).toContain("(#row_count = 'n5')");
+    expect(fitsWhen).toContain("(#form_button_text = 'n0')");
+    expect(scrollsWhen).toContain("(#form_button_text = 'n5')");
 
     // Seeded from the one row the build rendered, which fits.
     expect(scrolls?.property_bag).toEqual({ '#visible': false });
@@ -292,6 +297,25 @@ describe('a scroll over a list', () => {
 });
 
 describe('carriers on the modal', () => {
+  it('compares the custom form count row directly after a field', () => {
+    const screen = compileFormScreen(() => Form({
+      onSubmit: () => undefined,
+      children: Panel({ children: [
+        jsx(Toggle, { name: 'sound' }),
+        List({ max: 1, items: ['alpha'], row: () => Text({ children: 'Item' }) }),
+        Form.Button({ type: 'submit', label: 'Save' }),
+      ] }),
+    }), { namespace: 'a', name: 'modal_list' });
+    const rows: Control[] = [];
+
+    eachControl(screen.document, (name, control) => {
+      if (name.endsWith('_row')) { rows.push(control); }
+    });
+
+    expect(rows).toHaveLength(1);
+    expect(countExpression(rows[0], 'custom_form', 1)).toBe("(#custom_text = 'n1')");
+  });
+
   const Screen = (): JSX.Element => {
     const [nick, setNick] = useState('');
     const [open] = useState(true);

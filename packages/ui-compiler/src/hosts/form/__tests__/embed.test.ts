@@ -1,5 +1,6 @@
 import type { JSX } from '@bedrock-core/ui-runtime';
-import { Button, Embed, EmbedSlots, Image, Panel, Screen as ScreenRoot, Text } from '@bedrock-core/ui-runtime';
+import { Button, compiledValuesOf, Embed, EmbedSlots, Image, Panel, Screen as ScreenRoot, Text, useState } from '@bedrock-core/ui-runtime';
+import { buildScreenOnce } from '@bedrock-core/ui-runtime/compile';
 import { describe, expect, it } from 'vitest';
 import { eachControl } from '../../../__fixtures__/helpers';
 import type { Control, Document } from '../../../jsonui';
@@ -120,6 +121,22 @@ describe('the embedded side: entries from 1, gated by the marker', () => {
 });
 
 describe('the texture carrier', () => {
+  it('replays inferred and explicit paths in document order without counting button faces', () => {
+    const draw = (active: boolean): JSX.Element => ScreenRoot({ children: Panel({ children: [
+      Button({ width: 40, height: 20, children: Image({ texture: 'face', width: 12, height: 12 }) }),
+      Image({ texture: 'fixed', width: 12, height: 12 }),
+      Image({ texture: 'manual', live: true, width: 12, height: 12 }),
+      Image({ texture: active ? 'on' : 'off', width: 12, height: 12, visible: active }),
+      Text({ children: 'after', live: true, width: 60 }),
+    ] }) });
+    const { snapshot, entries } = compileFormScreen(() => draw(useState(false)[0]), { namespace: 'a', name: 'stateful' });
+
+    expect(snapshot.textures).toEqual([2]);
+    expect(entries.map(entry => entry.carrier)).toEqual([undefined, 'texture', 'bool', 'texture', 'text']);
+    expect(compiledValuesOf(buildScreenOnce(() => draw(true)), snapshot).values).toEqual(['t', 'manual', 't', 'on', 'after']);
+    expect(compiledValuesOf(buildScreenOnce(() => draw(false)), snapshot).values).toEqual(['t', 'manual', 'f', 'off', 'after']);
+  });
+
   const Screen = (): JSX.Element => ScreenRoot({ children: Panel({
     children: [Image({ live: true, texture: 'textures/ui/a', width: 16, height: 16 })],
   }) });

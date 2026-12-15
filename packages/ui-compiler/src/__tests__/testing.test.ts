@@ -145,7 +145,7 @@ describe('opt-in compiler test metadata', () => {
   for (const modal of [false, true]) {
     it(`maps local tab and disclosure toggles to unique qualified instances on an ${modal ? 'modal' : 'action'} form`, () => {
       const children = (): JSX.Element => Panel({ width: 240, children: [
-        ...['first', 'second'].map(testId => Tabs({ testId, width: 160, height: 80, children: [
+        ...['first', 'second'].map(testId => Tabs({ testId, width: 160, height: 72, children: [
           Tabs.Tab({ header: Text({ children: 'One' }), children: Text({ children: 'First pane' }) }),
           Tabs.Tab({ header: Text({ children: 'Two' }), children: Text({ children: 'Second pane' }) }),
         ] })),
@@ -327,7 +327,7 @@ describe('opt-in compiler test metadata', () => {
   });
 
   it('retains field identities and checkbox semantics through styled wrappers on both form hosts', () => {
-    const modal = (): JSX.Element => Form({ children: Panel({ width: 250, height: 230, children: [
+    const modal = (): JSX.Element => Form({ children: Panel({ width: 250, height: 210, children: [
       jsx(() => Slider({ testId: 'volume', name: 'volume', label: 'Volume', min: 0, max: 10 }), {}),
       jsx(() => Dropdown({ testId: 'theme', name: 'theme', label: 'Theme', options: ['Light', 'Dark'] }), {}),
       jsx(() => Checkbox({ testId: 'sound', name: 'sound', label: 'Sound' }), {}),
@@ -354,7 +354,7 @@ describe('opt-in compiler test metadata', () => {
   });
 
   it('forwards authored names through styled fields without annotating their layout wrappers', () => {
-    const modal = (): JSX.Element => Form({ children: Panel({ width: 250, height: 230, children: [
+    const modal = (): JSX.Element => Form({ children: Panel({ width: 250, height: 210, children: [
       jsx(() => Input({ testId: 'nickname', testRole: 'textbox', testName: 'Nickname', label: 'Display name', name: 'nickname' }), {}),
       jsx(() => Slider({ testId: 'volume', testName: 'Master volume', label: 'Volume', name: 'volume', min: 0, max: 10 }), {}),
       jsx(() => Dropdown({ testId: 'theme', testName: 'Color theme', label: 'Theme', name: 'theme', options: ['Light', 'Dark'] }), {}),

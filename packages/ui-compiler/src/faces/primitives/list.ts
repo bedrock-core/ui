@@ -37,12 +37,12 @@ export const listFace: Face<ListFace> = data => entry(data.name, {
   orientation: 'vertical',
   ...placed(data),
   // A stack sizes itself to what it holds; only its width is the layout's.
-  size: [data.rect.width, '100%c'],
+  size: [data.native?.size?.[0] ?? data.rect.width, '100%c'],
   offset: offsetOf(data.rect),
   controls: data.rows.map((row, index): ControlEntry => ({
     [`${row.name}_row`]: {
       type: 'panel',
-      size: [data.rect.width, row.span],
+      size: [typeof data.native?.size?.[0] === 'string' ? '100%' : data.rect.width, row.span],
       ...topLeft,
       ...index < data.shown ? {} : { visible: false },
       controls: [row.control],

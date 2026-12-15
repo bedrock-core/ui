@@ -4,6 +4,7 @@ import type { IrNode } from './ir';
 import type { Control, Document } from './jsonui';
 import { childrenOf } from './nodes';
 import { swapControlName } from './nodes/primitives/swap';
+import { readingInputName } from './reading-pages';
 import { TEST_METADATA_VERSION } from './testMetadata';
 import type { ScreenTestMetadata, TestControlMetadata, TestRole } from './testMetadata';
 
@@ -152,11 +153,24 @@ export class TestMetadataCollector {
     visitRoot(tree);
 
     const paths = new Map<string, string[][]>();
+    const visitedDefinitions = new Set<string>();
 
     const walk = (control: Control, location: string[]): void => {
       // Factories and grids need runtime instance keys; array order is not an identity.
       if (control.type === 'grid' || 'factory' in control || 'grid_item_template' in control) {
         return;
+      }
+
+      const content = control.$scrolling_content;
+
+      if (typeof content === 'string' && content.startsWith(document.namespace + '.')) {
+        const key = content.slice(document.namespace.length + 1);
+        const definition = document[key];
+
+        if (definition && typeof definition === 'object' && 'controls' in definition && !visitedDefinitions.has(key)) {
+          visitedDefinitions.add(key);
+          walk(definition, [key]);
+        }
       }
 
       for (const [index, entry] of (control.controls ?? []).entries()) {
@@ -177,11 +191,16 @@ export class TestMetadataCollector {
       walk(root, ['screen']);
     }
 
+    for (const [key, frame] of Object.entries(document)) {
+      if ((/^reading_\d+_page_\d+$/.test(key) || key.startsWith('layout_')) && typeof frame === 'object' && 'controls' in frame) { walk(frame, [key]); }
+    }
+
     const controls = [...this.nodes.values()].flatMap(({ element, node }): TestControlMetadata[] => {
       const id = testIdOf(element);
       const role = roleOf(element, node.kind);
       const name = declaredNameOf(element) ?? captionNameOf(element) ?? nameOf(node);
-      const locations = paths.get(node.kind === 'swap' ? swapControlName(String(document.namespace), node.id) : node.name) ?? [];
+      const native = node.kind === 'swap' ? swapControlName(document.namespace, node.id) : node.name;
+      const locations = paths.get(element.props.__readingKind === 'input' ? readingInputName(native) : native) ?? [];
 
       const control: TestControlMetadata = {
         node: node.name, role,

@@ -105,10 +105,10 @@ describe('the container path', () => {
     expect(() => buildContainerTree(Screen)).toThrow(/`<Form>` cannot sit inside a container screen/);
   });
 
-  it('rejects content that does not fit the canvas', () => {
-    const Screen = screen(Panel({ height: 400 }));
+  it('rejects an explicitly oversized container root', () => {
+    const Screen = () => Container({ entity: 'core:test', height: 400 });
 
-    expect(() => buildContainerTree(Screen)).toThrow(/canvas is fixed/);
+    expect(() => buildContainerTree(Screen)).toThrow(/canonical viewport/);
   });
 
   it('allows a maxLength display limit in a static button caption', () => {

@@ -37,6 +37,9 @@ export interface DisclosureProps extends ControlProps {
   header: JSX.Element;
   /** What it draws while they hide; `header` when absent. */
   headerClosed?: JSX.Element;
+  /** Hover and focus looks for the open and closed header. */
+  headerHover?: JSX.Element;
+  headerClosedHover?: JSX.Element;
   /** Height of the header box. The rows flow below it. */
   headerHeight?: number;
   /** Whether the rows show when the screen opens. Defaults to open. */
@@ -70,7 +73,7 @@ const split = (layout: JSX.Props): [JSX.Props, JSX.Props] => {
 };
 
 export const Disclosure: FunctionComponent<DisclosureProps> = (
-  { header, headerClosed, headerHeight = DEFAULT_DISCLOSURE_HEADER_HEIGHT, defaultOpen = true, animationId, onPress, children, ...layout }: DisclosureProps,
+  { header, headerClosed, headerHover, headerClosedHover, headerHeight = DEFAULT_DISCLOSURE_HEADER_HEIGHT, defaultOpen = true, animationId, onPress, children, ...layout }: DisclosureProps,
 ): JSX.Element => {
   const [box, flow] = split(layout);
 
@@ -99,6 +102,8 @@ export const Disclosure: FunctionComponent<DisclosureProps> = (
           children: [
             Swap.Look({ state: 'on', children: header }),
             Swap.Look({ state: 'off', children: headerClosed ?? header }),
+            ...headerHover === undefined ? [] : [Swap.Look({ state: 'onHover', children: headerHover })],
+            ...headerClosedHover === undefined ? [] : [Swap.Look({ state: 'offHover', children: headerClosedHover })],
           ],
         }),
         {

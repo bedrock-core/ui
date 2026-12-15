@@ -49,6 +49,7 @@ export interface FormConfig {
 export const ModalContext = createContext<FormConfig | null>(null);
 
 export interface FormProps extends FormConfig {
+  transitions?: import('../transition').ScreenTransitions;
   /** Stable screen identity in opt-in compiler test metadata. */
   testId?: string;
   /**
@@ -93,6 +94,7 @@ interface FormComponent extends FunctionComponent<FormProps> {
  */
 const FormRoot: FunctionComponent<FormProps> = ({
   testId,
+  transitions,
   onSubmit,
   onCancel,
   children,
@@ -112,6 +114,7 @@ const FormRoot: FunctionComponent<FormProps> = ({
         props: {
           ...testId === undefined ? {} : { testId },
           __formConfig: config,
+          ...transitions && { __transitions: transitions },
           children,
         },
       },

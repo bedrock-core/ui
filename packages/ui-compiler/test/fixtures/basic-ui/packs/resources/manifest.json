@@ -1,0 +1,16 @@
+{
+  "format_version": 3,
+  "header": {
+    "name": "Builder UI fixture resources",
+    "description": "Menu layout compiled from TSX",
+    "uuid": "c686bb79-e98a-4358-867a-f08be46f6bb0",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "353c7983-c514-4235-ad62-7fe724509d9d"
+    }
+  ]
+}

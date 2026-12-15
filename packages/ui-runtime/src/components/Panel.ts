@@ -20,7 +20,7 @@ export interface PanelProps extends ControlProps {
   stack?: boolean;
 }
 
-export const Panel: FunctionComponent<PanelProps> = ({ children, stack, ...rest }: PanelProps): JSX.Element => ({
+export const Panel: FunctionComponent<PanelProps> = ({ children, stack, ...rest }): JSX.Element => ({
   type: PANEL_TYPE,
   props: {
     ...withControl(rest),

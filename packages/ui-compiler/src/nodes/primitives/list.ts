@@ -1,24 +1,13 @@
-import { LIST_SLOT_TYPE, listCount } from '@bedrock-core/ui-runtime/compile';
+import { FACTORY_LIST_TYPE, LIST_SLOT_TYPE, factoryList, listCount } from '@bedrock-core/ui-runtime/compile';
 import { listFace, type Row } from '../../faces';
 import type { ControlEntry } from '../../jsonui';
 import { boxOf, num } from '../utils/shared';
 import type { IrNode, NodeBase, NodeDefinition } from '../utils/types';
 
-/**
- * A variable count on a frozen screen: `max` rows compiled, one carried int
- * saying how many are real.
- *
- * The LOOK is a stack of the rows the layout placed, the surplus hidden: a
- * `stack_panel` gives an invisible child no space (measured, static and bound
- * alike), so the rows that show pack from the top and a scroll over the list
- * reaches exactly that far. The MECHANISM is the host's: which channel the
- * count travels on and how each row's gate reads it back differ per screen,
- * so the host turns each row of the face into a gate and this module carries
- * only what it needs — the rows, the channel's address, and the count the
- * build rendered with (what the gates are seeded from).
- */
+/** A bounded stack has a count entry. A native collection repeats one template. */
 export interface ListNode extends NodeBase {
   kind: 'list';
+  factory?: { tag: string; gap: number };
   /** The compiled row subtrees, one per slot, rects relative to this node. */
   rows: IrNode[];
   /** The channel the count travels on — a form entry, a modal row. */
@@ -35,17 +24,29 @@ declare module '../utils/types' {
 
 export const listDefinition: NodeDefinition<ListNode> = {
   kind: 'list',
-  types: [LIST_SLOT_TYPE],
+  types: [LIST_SLOT_TYPE, FACTORY_LIST_TYPE],
 
   lower(element, _type, ctx): ListNode {
+    const collection = factoryList(element);
+    const template = collection?.rows[0];
+    const style = element.props.__layout;
+    const gap = typeof style === 'object' && style ? num(Reflect.get(style, 'gap'), 0) : 0;
+
+    if (template) {
+      for (const field of [template.press, template.label, template.icon]) {
+        if (field) { field.props.__collectionField = true; }
+      }
+    }
+
     return {
       kind: 'list',
       name: ctx.name('list'),
       rect: ctx.rect,
       ...ctx.decoration,
-      rows: ctx.children(element, ctx.own),
-      countEntry: ctx.channelOf(element).address,
-      initial: num(listCount(element), 0),
+      ...collection && { factory: { tag: collection.tag, gap } },
+      rows: ctx.children(template ? { ...element, props: { ...element.props, children: template.root } } : element, ctx.own),
+      countEntry: collection ? -1 : ctx.channelOf(element).address,
+      initial: collection ? 1 : num(listCount(element), 0),
     };
   },
 
@@ -64,8 +65,9 @@ export const listDefinition: NodeDefinition<ListNode> = {
 
       return {
         name: row.name,
-        control: ctx.emitNode({ ...row, rect: { ...row.rect, y: 0 } }),
-        span: next === undefined ? row.rect.height : next.rect.y - row.rect.y,
+        control: ctx.emitNode({ ...row, rect: { ...row.rect, y: 0 },
+          ...row.native?.offset ? { native: { ...row.native, offset: [row.native.offset[0], 0] } } : {} }),
+        span: next === undefined ? row.rect.height + (node.factory?.gap ?? 0) : next.rect.y - row.rect.y,
       };
     });
 

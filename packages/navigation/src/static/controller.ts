@@ -14,6 +14,7 @@ import { focused, initialState, restoreState, modelAt, reduce, replaceState, sta
 
 type Listener = (event: never) => void;
 interface Callbacks {
+  readonly onRouteChange?: (name: string) => void;
   readonly onReady?: (event: { readonly player: Player }) => void;
   readonly onStateChange?: (state: never, event: { readonly player: Player }) => void;
   readonly onUnhandledAction?: (action: NavigationAction, event: { readonly player: Player }) => void;

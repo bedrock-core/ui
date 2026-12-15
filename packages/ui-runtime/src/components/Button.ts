@@ -3,11 +3,16 @@ import { isContainerExit } from '../core/fabric/exit';
 import type { PressEvent } from '../core/events';
 import { FunctionComponent, JSX } from '../jsx';
 import { ControlProps, resolveStateBackgrounds, StateBackgroundProps, withControl } from './control';
+import { isClientPress } from '../hooks/useClientState';
+import { Swap } from './Swap';
+import { Panel } from './Panel';
 
 /** The host `type` emitted by {@link Button}. */
 export const BUTTON_TYPE = 'button';
 
 export interface ButtonProps extends ControlProps, StateBackgroundProps {
+  /** Named screen motion to start alongside this press. */
+  transition?: string;
   children?: JSX.Node;
   /**
    * A server handler receives the player who pressed. On a screen an entity
@@ -34,10 +39,26 @@ export const Button: FunctionComponent<ButtonProps> = ({ onPress, backgroundHove
 
   const states = resolveStateBackgrounds({ background: rest.background, backgroundHover, backgroundPressed, backgroundLocked });
 
+  if (isClientPress(onPress)) {
+    const face = (background: string): JSX.Element => Panel({ width: '100%', height: '100%', background });
+
+    return Swap({ ...rest, hug, onPress, caption: children,
+      children: [
+        Swap.Look({ state: 'off', children: face(states.background) }),
+        Swap.Look({ state: 'on', children: face(states.background) }),
+        Swap.Look({ state: 'offHover', children: face(states.backgroundHover) }),
+        Swap.Look({ state: 'onHover', children: face(states.backgroundHover) }),
+        Swap.Look({ state: 'offLocked', children: face(states.backgroundLocked) }),
+        Swap.Look({ state: 'onLocked', children: face(states.backgroundLocked) }),
+      ],
+    });
+  }
+
   return {
     type: BUTTON_TYPE,
     props: {
       ...withControl({ ...rest, background: states.background }),
+      ...rest.transition !== undefined && { __transition: rest.transition },
       backgroundHover: states.backgroundHover,
       backgroundPressed: states.backgroundPressed,
       backgroundLocked: states.backgroundLocked,

@@ -6,7 +6,7 @@ import { world } from '@minecraft/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearPlayerNavigation, navigateAsync, setNavigator } from '../runtime/navigate';
 import { currentLocation, navigationSnapshot, noteLocation } from '../runtime/history';
-import { navigation, registerNavigation } from '../core';
+import { createCoreNavigationAdapter, navigation, registerNavigation } from '../core';
 
 vi.mock('@bedrock-core/server-runtime/library', async () => (await import('../../../../test/mock-registries')).registryDeclarations());
 
@@ -68,6 +68,18 @@ afterEach(() => {
 });
 
 describe('optional Core navigation integration', () => {
+  it('reuses an adapter only while its navigation service is installed', () => {
+    const { core, stop } = realm();
+    const first = createCoreNavigationAdapter(core);
+
+    expect(createCoreNavigationAdapter(core)).toBe(first);
+    stop();
+    const second = createCoreNavigationAdapter(core);
+
+    expect(second).not.toBe(first);
+    expect(createCoreNavigationAdapter(core)).toBe(second);
+  });
+
   it('owns a reusable declaration independently in each Runtime', () => {
     const declaration = registerNavigation();
     const first = realm(declaration);
@@ -151,8 +163,10 @@ describe('optional Core navigation integration', () => {
     foreign();
     noteLocation(player.id, { key: 'source:catalog', params: { filter: 'tools' }, navigatorStates: { main: stateFor('main', 'home', 'detail') } });
     expect(service.screens.get('different-ui:detail')?.owner).toBe('foreign');
-    expect(await navigateAsync('different-ui:detail', player, { params: { id: 9 } })).toBe(true);
-    expect(request).toHaveBeenCalledWith('foreign', { playerId: player.id, snapshot: {
+    const transition = { enter: 'up' };
+
+    expect(await navigateAsync('different-ui:detail', player, { params: { id: 9 }, transition })).toBe(true);
+    expect(request).toHaveBeenCalledWith('foreign', { playerId: player.id, transition, snapshot: {
       current: { key: 'different-ui:detail', params: { id: 9 } },
       history: [{ key: 'source:catalog', params: { filter: 'tools' }, navigatorStates: { main: stateFor('main', 'home', 'detail') } }],
     } });
@@ -196,9 +210,11 @@ describe('optional Core navigation integration', () => {
     service.register({ key, kind: 'custom', parameters: { id: { type: 'number' } } }, open);
     const snapshot = { current: { key, params: { id: 12 }, navigatorStates: { menu: stateFor('menu', 'home', 'detail') } }, history: [{ key: 'sender:home', params: { search: 'x' } }] };
 
-    expect(await handlers.get('open')?.({ playerId: player.id, snapshot })).toBe(true);
+    const transition = { enter: 'down', size: 'compact' };
+
+    expect(await handlers.get('open')?.({ playerId: player.id, snapshot, transition })).toBe(true);
     expect(navigationSnapshot(player)).toEqual(snapshot);
-    expect(open).toHaveBeenCalledWith(player, { params: { id: 12 }, checkpoint: { navigatorStates: { menu: stateFor('menu', 'home', 'detail') } }, replace: true,
+    expect(open).toHaveBeenCalledWith(player, { transition, params: { id: 12 }, checkpoint: { navigatorStates: { menu: stateFor('menu', 'home', 'detail') } }, replace: true,
       location: { key, params: { id: 12 }, navigatorStates: { menu: stateFor('menu', 'home', 'detail') } } });
   });
 

@@ -1,7 +1,8 @@
 import { JSX } from '../jsx/jsx-runtime';
-import type { LayoutProps } from './layout';
+import type { FlexSize, LayoutProps } from './layout';
 import type { TestProps } from '../testing';
 import type { AnimationTrack, AnimationVector } from './animation';
+import type { ClientState } from '../hooks/useClientState';
 
 /**
  * Blank-canvas placeholder texture (3×3 nineslice, 1px borders) — the default look
@@ -14,18 +15,12 @@ export interface ControlProps extends LayoutProps, TestProps {
   animationId?: string;
   /** Opacity in 0..1 on a compiled screen. */
   alpha?: number | AnimationTrack<number>;
-  /** Visual displacement in UI pixels on a compiled screen. */
-  offset?: AnimationVector | AnimationTrack<AnimationVector>;
-  /** Visual dimensions in UI pixels. Width and height still reserve the layout box. */
-  size?: AnimationVector | AnimationTrack<AnimationVector>;
+  /** Visual displacement in pixels or percentages of the layout box. */
+  offset?: AnimationVector<FlexSize> | AnimationTrack<AnimationVector<FlexSize>>;
+  /** Visual dimensions relative to the box reserved by width and height. */
+  size?: AnimationVector<FlexSize> | AnimationTrack<AnimationVector<FlexSize>>;
   visible?: boolean;
-  /**
-   * Carry `visible` on a compiled screen whether or not the build's liveness
-   * probe sees it flip — the probe perturbs each state slot a few ways, and a
-   * visibility that is false in every one of them is otherwise baked hidden.
-   * The conditional sugar sets this on every `{cond && <X/>}` it rewrites: a
-   * condition an author wrote is dynamic by intent.
-   */
+  /** Force a form visibility entry when the compiler cannot see the dependency. */
   liveVisible?: boolean;
   enabled?: boolean;
   /** Texture painted over content plus padding. Margins remain outside; slice borders add no layout space. */
@@ -115,14 +110,27 @@ export function withControl(props: JSX.Props): JSX.Props {
     zIndex,
   } = props;
 
+  // The source transform supplies native bindings at compiled call sites.
+  const visibility = visible as typeof visible | JSX.Props['__clientVisible'] | ClientState;
+  const nativeVisibility = typeof visibility === 'object'
+    ? 'select' in visibility ? visibility.select(true, false) : visibility
+    : undefined;
+  const nativeWidth = width as typeof width | JSX.Props['__clientWidth'];
+  const nativeHeight = height as typeof height | JSX.Props['__clientHeight'];
+
   return {
+    ...props.__valueSource && { __valueSource: props.__valueSource },
+    ...props.__visibleSource && { __visibleSource: props.__visibleSource },
     ...testId === undefined ? {} : { testId },
     ...testRole === undefined ? {} : { testRole },
     ...testName === undefined ? {} : { testName },
     ...__testRole === undefined ? {} : { __testRole },
     ...__testName === undefined ? {} : { __testName },
-    visible: visible ?? true,
-    ...liveVisible === true ? { liveVisible: true } : {},
+    visible: nativeVisibility ? true : visible ?? true,
+    ...nativeVisibility && { __clientVisible: nativeVisibility },
+    ...liveVisible === true && !nativeVisibility ? { liveVisible: true } : {},
+    ...typeof nativeWidth === 'object' && { __clientWidth: nativeWidth },
+    ...typeof nativeHeight === 'object' && { __clientHeight: nativeHeight },
     // Internal to the build's composing components: the slot the layout records this box's width
     // under, and a translated text's layout as the build recorded it.
     ...typeof __widthSlot === 'number' ? { __widthSlot } : {},
@@ -150,8 +158,8 @@ export function withControl(props: JSX.Props): JSX.Props {
     // Read by the layout phase, which writes its result back above.
     __layout: {
       display,
-      width,
-      height,
+      width: typeof nativeWidth === 'object' ? '100%' : width,
+      height: typeof nativeHeight === 'object' ? '100%' : height,
       flexDirection,
       justifyContent,
       alignItems,

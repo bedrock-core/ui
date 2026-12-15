@@ -1,4 +1,4 @@
-import { SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_VIEWPORT, WIDE_RECT } from '@bedrock-core/ui-runtime/compile';
+import { SCROLL_GUTTER, SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_VIEWPORT, WIDE_RECT } from '@bedrock-core/ui-runtime/compile';
 import { type Box, entry, panelFace, placed, scrollContent, scrollFace } from '../../faces';
 import type { ControlEntry } from '../../jsonui';
 import { boxOf, num } from '../utils/shared';
@@ -20,6 +20,7 @@ import type { FaceEmit, IrNode, NodeBase, NodeDefinition, Rect } from '../utils/
  */
 export interface ScrollNode extends NodeBase {
   kind: 'scroll';
+  overlayScrollbar?: boolean;
   /** Height of the content, at least the viewport's. */
   extent: number;
   children: IrNode[];
@@ -75,9 +76,11 @@ const region = (node: ScrollNode, box: Box, ctx: FaceEmit): ControlEntry => {
   const soleStack = sole !== undefined && node.children.length === 1
     && (sole.kind === 'list' || (sole.kind === 'panel' && sole.stack === true));
 
-  // The column the layout gave the content: the viewport less the track and
-  // the clear space before it.
-  const width = Math.max(0, node.rect.width - SCROLL_RESERVE);
+  // The native viewport already excludes an inset track and its outer gutter.
+  const width = typeof node.native?.size?.[0] === 'string'
+    ? node.overlayScrollbar ? '100%' : `100% - ${SCROLL_GUTTER}px`
+    : Math.max(0, node.rect.width - (node.overlayScrollbar ? 0 : SCROLL_RESERVE));
+  const fluidHeight = typeof node.native?.size?.[1] === 'string';
   let content: string;
 
   if (soleStack) {
@@ -90,18 +93,24 @@ const region = (node: ScrollNode, box: Box, ctx: FaceEmit): ControlEntry => {
     const [stack] = Object.values(ctx.emitNode({ ...sole, rect: { ...sole.rect, x: 0, y: 0 } }));
 
     content = sole.name;
-    ctx.defs[content] = { ...stack, min_size: [width, node.rect.height] };
+    ctx.defs[content] = { ...stack,
+      ...Array.isArray(stack.size) && stack.size[0] === '100%' ? { size: [width, stack.size[1]] } : {},
+      min_size: [width, fluidHeight ? '100%' : node.rect.height],
+    };
   } else {
     content = `${node.name}_content`;
     ctx.defs[content] = scrollContent({
       axis: 'vertical',
       across: width,
       extent: node.extent,
+      fluidHeight,
       children: node.children.map(child => ctx.emitNode(child)),
     });
   }
 
-  return scrollFace({ ...box, shape: `${SHAPES}.scroll`, content: `${ctx.ns}.${content}` });
+  const shape = node.overlayScrollbar ? `${SHAPES}.scroll_overlay` : `${SHAPES}.scroll`;
+
+  return scrollFace({ ...box, shape, content: `${ctx.ns}.${content}` });
 };
 
 /**
@@ -134,6 +143,7 @@ export const scrollDefinition: NodeDefinition<ScrollNode> = {
       name: ctx.name('scroll'),
       rect,
       ...ctx.decoration,
+      ...element.props.__overlayScrollbar === true ? { overlayScrollbar: true } : {},
       extent: Math.max(rect.height, bottom),
       children,
       ...wide === undefined ? {} : { wide },
@@ -160,13 +170,14 @@ export const scrollDefinition: NodeDefinition<ScrollNode> = {
       // Both, seeded from what the build rendered, the host's gates deciding
       // from the first present on.
       const shown = list.initial <= fit;
+      const frame: Box = { name: node.name, rect: inside(node), native: { size: ['100%', '100%'] } };
 
       return entry(node.name, {
         type: 'panel',
         ...placed(boxOf(node)),
         controls: [
-          region(node, { name: `${node.name}_scrolls`, rect: inside(node), hidden: shown }, ctx),
-          panelFace({ name: `${node.name}_fits`, rect: inside(node), hidden: !shown, children: [ctx.emitNode(list)] }),
+          region(node, { ...frame, name: `${node.name}_scrolls`, hidden: shown }, ctx),
+          panelFace({ ...frame, name: `${node.name}_fits`, hidden: !shown, children: [ctx.emitNode(list)] }),
         ],
       });
     }
@@ -175,7 +186,7 @@ export const scrollDefinition: NodeDefinition<ScrollNode> = {
     // content cannot run past the viewport has nothing to scroll, and a
     // scrollbar beside it is a track the player can never use. The layout laid
     // such content across the whole viewport, since no track was coming.
-    if (node.extent <= node.rect.height) {
+    if (node.extent <= node.rect.height && !node.children.some(child => child.kind === 'list' && child.factory)) {
       return panelFace({
         ...boxOf(node),
         children: node.children.map(child => ctx.emitNode(child)),

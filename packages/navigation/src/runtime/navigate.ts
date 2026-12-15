@@ -43,6 +43,8 @@ export interface NavigateOptions extends RenderOptions {
    * could. What a redirect wants, and what `back()` itself uses.
    */
   replace?: boolean;
+  /** Open the destination as a new root with an empty Back stack. */
+  resetHistory?: boolean;
 }
 
 /**
@@ -135,7 +137,7 @@ function openScreenResult(key: string, player: Player, options: NavigateOptions)
   if (staticScreen(key) !== undefined) {
     // A back press on the first screen of the walk has nothing behind it in the
     // walk, so it is the player's own way back.
-    void presentReference(ownTable, key, player).then((ended) => {
+    void presentReference(ownTable, key, player, options.transition).then((ended) => {
       if (ended === 'back') {
         back(player);
       }
@@ -269,7 +271,11 @@ function perform(key: string, player: Player, options: NavigateOptions, previous
 
   attempts.set(player.id, attempt);
 
-  if (options.replace !== true) { pushHistory(player.id); }
+  if (options.resetHistory === true) {
+    restoreNavigation(player, { ...before, history: [] });
+  } else if (options.replace !== true) {
+    pushHistory(player.id);
+  }
 
   const finish = (result: Navigated): boolean => {
     releaseAttempt();
@@ -318,7 +324,7 @@ function perform(key: string, player: Player, options: NavigateOptions, previous
  * page/tab context. A rejected destination leaves the current stack intact.
  * Returns false when there is no previous destination.
  */
-export function back(player: Player, options: Omit<NavigateOptions, 'replace'> = {}): boolean {
+export function back(player: Player, options: Omit<NavigateOptions, 'replace' | 'resetHistory'> = {}): boolean {
   settlePending(player);
 
   const before = navigationSnapshot(player);

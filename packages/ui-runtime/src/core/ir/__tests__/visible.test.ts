@@ -1,4 +1,5 @@
-import { hasTextChannel, textChannelsAt } from '../text';
+import { hasTextChannel, textChannelsAt, valueChannelsAt } from '../text';
+import { Image, liveTexture } from '../../../components/Image';
 import { describe, expect, it } from 'vitest';
 import { Button } from '../../../components/Button';
 import { Container } from '../../../components/Container';
@@ -93,6 +94,18 @@ describe('carried visible', () => {
     });
 
     expect(result.liveVisibles).toEqual([]);
+  });
+
+  it('resets inferred texture positions without clearing an explicit live image', () => {
+    const shared = Image({ texture: 'shared' });
+    const fixed = Image({ texture: 'fixed' });
+    const manual = Image({ texture: 'manual', live: true });
+    const tree = Panel({ children: [shared, Button({ children: [shared, fixed] }), manual] });
+
+    valueChannelsAt(tree, [], [0]);
+    expect([shared, fixed, manual].map(liveTexture)).toEqual([true, false, true]);
+    valueChannelsAt(tree, []);
+    expect([shared, fixed, manual].map(liveTexture)).toEqual([false, false, true]);
   });
 
   it('clears baked captions while keeping live text ordinals across shared nodes', () => {

@@ -1,5 +1,7 @@
 import { back, navigate, type NavigateOptions, type ScreenKey } from './runtime/navigate';
-import { Button, withActionMetadata, type ButtonProps, type FunctionComponent, type JSX, type PressEvent } from '@bedrock-core/ui-runtime';
+import { Button, compiledKeyOf, waitForTransition, withActionMetadata, type ButtonProps, type FunctionComponent, type JSX, type PressEvent } from '@bedrock-core/ui-runtime';
+import { navigationRevision } from './runtime/history';
+import type { ScreenComponent } from './static/common';
 import { ensureNavigationLifecycle } from './runtime/lifecycle';
 
 /** The prop a link's target travels on, read by the build off the built button. */
@@ -14,13 +16,12 @@ const LINK_REPLACE = 'linkReplace';
 /** The prop a link's params travel on, so a described press opens its target with them. */
 const LINK_PARAMS = 'linkParams';
 
+export type ScreenDestination = ScreenKey | ScreenComponent;
+
 export interface LinkProps extends Omit<ButtonProps, 'onPress'> {
-  /**
-   * The screen to open: `<addon>:<name>`, as the build wrote it. This addon's own
-   * keys are offered by the editor — the build declares them — and another
-   * addon's key is accepted as written, since this build never saw it.
-   */
-  to?: ScreenKey;
+  readonly route?: never;
+  /** Standalone screen imported from a resource pack, or a registered public key. */
+  to?: ScreenDestination;
   /**
    * The way back: the screen the player came from, whatever it was. Set instead
    * of `to` — a screen cannot name what opened it, and a screen shown by another
@@ -58,11 +59,29 @@ export interface LinkProps extends Omit<ButtonProps, 'onPress'> {
  * rather than a dismissal — which nothing else can tell it, since closing the
  * form and pressing nothing look identical from the outside.
  */
-export const Link: FunctionComponent<LinkProps> = ({ to, back: isBack, params, replace, ...rest }: LinkProps): JSX.Element => {
+export const Link: FunctionComponent<LinkProps> = ({ to: destination, back: isBack, params, replace, ...rest }: LinkProps): JSX.Element => {
   ensureNavigationLifecycle();
+  const to = typeof destination === 'function' ? compiledKeyOf(destination) : destination;
+
+  if (typeof destination === 'function' && to === undefined) {
+    throw new Error('Link destination has no screen registration. Import a screen from a resource pack compiled for this addon.');
+  }
+
   const button = Button({
     ...rest,
-    onPress: ({ player }: PressEvent): void => {
+    onPress: ({ player }: PressEvent): void | Promise<void> => {
+      const enter = rest.transition;
+
+      if (enter !== undefined) {
+        const revision = navigationRevision(player);
+
+        return waitForTransition(player).then((ready) => {
+          if (!ready || revision !== navigationRevision(player)) { return; }
+
+          if (to === undefined) { back(player, { transition: { enter } }); } else { navigate(to, player, { params, replace, transition: { enter } }); }
+        });
+      }
+
       if (to !== undefined) {
         navigate(to, player, { ...params === undefined ? {} : { params }, ...replace === true ? { replace: true } : {} });
 
@@ -96,7 +115,8 @@ export const Link: FunctionComponent<LinkProps> = ({ to, back: isBack, params, r
 };
 
 /** Where a press leads, as the build reads it off one element. */
-export type LinkTarget = { readonly to: string; readonly params?: NavigateOptions['params']; readonly replace?: true } | { readonly back: true };
+export type LinkTarget = ({ readonly to: string; readonly params?: NavigateOptions['params']; readonly replace?: true }
+  | { readonly back: true }) & { readonly transition?: string };
 
 const isParams = (value: unknown): value is NonNullable<NavigateOptions['params']> =>
   typeof value === 'object' && value !== null;
@@ -110,16 +130,18 @@ const isParams = (value: unknown): value is NonNullable<NavigateOptions['params'
  */
 export function linkTarget(element: JSX.Element): LinkTarget | undefined {
   const to = element.props[LINK_TO];
+  const motion = element.props.__transition === undefined ? {} : { transition: element.props.__transition };
 
   if (typeof to === 'string') {
     const params = element.props[LINK_PARAMS];
 
     return {
       to,
+      ...motion,
       ...isParams(params) ? { params } : {},
       ...element.props[LINK_REPLACE] === true ? { replace: true as const } : {},
     };
   }
 
-  return element.props[LINK_BACK] === true ? { back: true } : undefined;
+  return element.props[LINK_BACK] === true ? { back: true, ...motion } : undefined;
 }

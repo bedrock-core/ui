@@ -34,8 +34,11 @@ export const placed = (face: ControlEntry): Control => {
 
   return {
     size: control.size,
+    ...control.min_size === undefined ? {} : { min_size: control.min_size },
+    ...control.max_size === undefined ? {} : { max_size: control.max_size },
     offset: control.offset,
-    ...topLeft,
+    anchor_from: control.anchor_from ?? topLeft.anchor_from,
+    anchor_to: control.anchor_to ?? topLeft.anchor_to,
     ...control.layer === undefined ? {} : { layer: control.layer },
     ...control.visible === false ? { visible: false } : {},
   };
@@ -73,10 +76,9 @@ export const entryHost = (
  * only string each collection has. The icon path is never set, so vanilla's own
  * button draws no image and nothing has to hide one.
  *
- * A compiled control reads whichever by a plain collection binding. Plain is the
- * requirement, not a preference: an expression over an entry string — a `-` or
- * a `'%.Ns' *` format — copies it into the engine's 1024-byte stack string and
- * asserts when it does not fit, whatever gate the control sits behind.
+ * Read arbitrary text directly. String operations such as subtraction or
+ * formatting can copy it into the engine's 1024-byte stack string. Only
+ * compare short, compiler-defined codes in visibility expressions.
  */
 export const payloadBindingFor = (collection: string): string =>
   (collection === MODAL_COLLECTION ? '#custom_text' : '#form_button_text');
@@ -92,13 +94,37 @@ export const entryText = (name: string, collection: string = FORM_COLLECTION): B
   },
 ];
 
-/** The value read for a gate: the entry's string alone, no details. */
+/** Read the entry's string without taking ownership of a press. */
 export const entryValueBinding = (name: string, collection: string): Binding => ({
   binding_name: payloadBindingFor(collection),
   binding_name_override: name,
   binding_type: 'collection',
   binding_collection_name: collection,
 });
+
+/** Compare short entry codes in the collection binding. A separate view can
+ * leave both alternatives visible until the next UI refresh. */
+export const entryGate = (collection: string, address: number, initial: boolean, codes: readonly string[]): Control => {
+  const source = payloadBindingFor(collection);
+  const terms = codes.map(code => `(${source} = '${code}')`);
+
+  if (terms.length === 0) {
+    throw new Error('A form entry gate needs at least one code.');
+  }
+
+  return {
+    collection_index: address,
+    visible: '#visible',
+    property_bag: { '#visible': initial },
+    bindings: [{
+      binding_type: 'collection',
+      binding_collection_name: collection,
+      binding_name: terms.length === 1 ? terms[0] : `(${terms.join(' or ')})`,
+      binding_name_override: '#visible',
+      binding_condition: 'always',
+    }],
+  };
+};
 
 /** Read data without putting native controls inside a collection item. */
 export const entrySource = (name: string, address: number, initial: string, ctx: Emit): string => {

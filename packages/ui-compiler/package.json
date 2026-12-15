@@ -21,12 +21,14 @@
 	],
 	"repository": "github:bedrock-core/ui",
 	"type": "module",
-	"main": "src/index.ts",
-	"types": "src/index.ts",
+	"main": "src/builder/plugin.ts",
+	"types": "src/builder/plugin.ts",
 	"exports": {
+		"./source": "./src/builder/transforms/client-state.ts",
 		".": {
-			"types": "./src/index.ts",
-			"import": "./src/index.ts"
+			"types": "./src/builder/plugin.ts",
+			"import": "./src/builder/plugin.ts",
+			"default": "./src/builder/plugin.ts"
 		},
 		"./testing": {
 			"types": "./src/testMetadata.ts",
@@ -34,10 +36,34 @@
 		},
 		"./testing/schema": {
 			"default": "./schemas/test-metadata.schema.json"
+		},
+		"./compiler": {
+			"types": "./src/index.ts",
+			"import": "./src/index.ts"
 		}
 	},
 	"publishConfig": {
-		"access": "public"
+		"access": "public",
+		"main": "dist/builder/plugin.js",
+		"exports": {
+			"./source": "./src/builder/transforms/client-state.ts",
+			".": {
+				"types": "./src/builder/plugin.ts",
+				"import": "./dist/builder/plugin.js",
+				"default": "./dist/builder/plugin.js"
+			},
+			"./testing": {
+				"types": "./src/testMetadata.ts",
+				"import": "./src/testMetadata.ts"
+			},
+			"./testing/schema": {
+				"default": "./schemas/test-metadata.schema.json"
+			},
+			"./compiler": {
+				"types": "./src/index.ts",
+				"import": "./src/index.ts"
+			}
+		}
 	},
 	"files": [
 		"src",
@@ -45,21 +71,26 @@
 		"!src/**/__tests__/**",
 		"!src/**/*.test.ts",
 		"!src/**/*.test.tsx",
-		"!src/__fixtures__/**"
+		"!src/__fixtures__/**",
+		"dist/builder/**"
 	],
 	"sideEffects": false,
 	"scripts": {
 		"build": "node ../../node_modules/typescript-native/bin/tsc -p tsconfig.json",
 		"lint": "eslint .",
 		"test": "vitest run",
-		"coverage": "vitest run --coverage"
+		"test:builder": "node --test test/builder.test.ts",
+		"coverage": "vitest run --coverage",
+		"prepack": "node scripts/build-plugin.ts"
 	},
 	"dependencies": {
 		"@bedrock-core/flexbox": "workspace:*",
-		"@bedrock-core/ui-runtime": "workspace:*"
+		"@bedrock-core/i18n": "^0.3.0",
+		"@bedrock-core/ui-runtime": "workspace:*",
+		"typescript-native": "npm:typescript@7.1.0-beta"
 	},
 	"devDependencies": {
-		"@bedrock-core/i18n": "^0.3.0",
+		"@bedrock-core/builder": "link:../../../builder",
 		"@bedrock-core/navigation": "workspace:*",
 		"@minecraft/common": "*",
 		"@minecraft/server": "*",
@@ -70,14 +101,9 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
-		"@bedrock-core/i18n": "^0.3.0",
+		"@bedrock-core/builder": "*",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0",
 		"@minecraft/server-ui": "*",
 		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26"
-	},
-	"peerDependenciesMeta": {
-		"@bedrock-core/i18n": {
-			"optional": true
-		}
 	}
 }

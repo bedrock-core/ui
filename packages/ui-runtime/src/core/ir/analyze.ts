@@ -1,5 +1,5 @@
 import { textLimit } from '../../components/Text';
-import { hasTextChannel, textChannelsAt } from './text';
+import { hasTextChannel, valueChannelsAt } from './text';
 import { selectionMaskLength } from '../../components/Selection';
 import { childElements } from '../guards';
 import type { JSX } from '../../jsx';
@@ -9,16 +9,7 @@ import type { VariantTable } from './probe';
 export interface Analysis {
   /** Characters reserved for each live label. */
   readonly texts: ReadonlyMap<JSX.Element, number>;
-  /**
-   * Elements whose `visible` the probes saw move, so a host must carry it.
-   *
-   * Unlike a live label this cannot be read off the element: `withControl`
-   * stamps `visible: true` on everything and the inherit pass forces `false`
-   * down a hidden subtree, so the prop's presence says nothing about the
-   * author. The BUILD learns it by probing and hands the runtime the element
-   * positions through the compiled snapshot — which is the same contract live
-   * text has, with the snapshot standing where `maxLength` stands.
-   */
+  /** Elements whose visibility the compiler assigned a form entry. */
   readonly visibles: ReadonlySet<JSX.Element>;
   /**
    * Elements whose baked props follow state, with the looks each one takes.
@@ -36,8 +27,9 @@ export const analyze = (
   visibles: ReadonlySet<JSX.Element> = new Set(),
   variants: ReadonlyMap<JSX.Element, VariantTable> = new Map(),
   positions?: readonly number[],
+  textures?: readonly number[],
 ): Analysis => {
-  if (positions !== undefined) { textChannelsAt(tree, positions); }
+  if (positions !== undefined) { valueChannelsAt(tree, positions, textures); }
 
   const texts = new Map<JSX.Element, number>();
 

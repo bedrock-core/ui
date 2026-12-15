@@ -1,15 +1,21 @@
 import type { JSX } from '@bedrock-core/ui-runtime';
+import type { FlexStyle } from '@bedrock-core/flexbox';
 import {
   hasTextChannel, isTextElementType, labelFontFields, TEXT_SHADOW_TYPE, TEXT_SHADOW_WRAP_TYPE,
 } from '@bedrock-core/ui-runtime/compile';
 import { textFace } from '../../faces';
+import type { ClientReaders } from '../../client-values';
 import { composedKey } from '../utils/composed';
 import { boxOf, num, str, tailOf } from '../utils/shared';
 import type { LabelStyle, LowerContext, NodeBase, NodeDefinition, Rect } from '../utils/types';
 
 /** Text is baked unless source analysis or state probes identify a runtime value. */
 export interface TextNode extends NodeBase, LabelStyle {
+  collection?: true;
   kind: 'text';
+  /** A localized wrapping label can measure its own height in a native stack. */
+  wraps?: true;
+  clientValues?: ClientReaders;
   /** Keeps localized overflow text within the box solved for its line limit. */
   bounded?: true;
   /** Host address for a detected value; static strings have none. */
@@ -121,6 +127,7 @@ export const textSignature = (node: TextNode): string => JSON.stringify([
   node.color ?? null,
   node.textAlignment ?? null,
   node.hug ?? null,
+  ...node.clientValues ? [node.clientValues] : [],
 ]);
 
 export const textDefinition: NodeDefinition<TextNode> = {
@@ -130,6 +137,10 @@ export const textDefinition: NodeDefinition<TextNode> = {
   lower(element, type, ctx: LowerContext): TextNode {
     const { props } = element;
     const shadow = type === TEXT_SHADOW_TYPE || type === TEXT_SHADOW_WRAP_TYPE;
+    const metrics = props.__textMetrics;
+    const layout: FlexStyle = typeof props.__layout === 'object' && props.__layout !== null ? props.__layout : {};
+    const wraps = metrics && typeof metrics === 'object' && 'wordBreak' in metrics && metrics.wordBreak === 'break-word'
+      && 'isKey' in metrics && metrics.isKey === true && layout.height === undefined && layout.minHeight === undefined && layout.maxHeight === undefined;
 
     // The label's own nudge, applied here so the emitter sees one offset.
     const nudged: Rect = { ...ctx.rect, x: ctx.rect.x + num(props.labelX), y: ctx.rect.y + num(props.labelY) };
@@ -137,7 +148,10 @@ export const textDefinition: NodeDefinition<TextNode> = {
     const base = bakedOf(element, {
       name: ctx.name(hasTextChannel(element) ? 'text' : 'label'), rect: nudged, ...ctx.decoration,
       ...shadow ? { shadow } : {},
+      ...wraps ? { wraps: true as const } : {},
     });
+
+    if (props.__collectionField) { return { ...base, collection: true }; }
 
     if (!hasTextChannel(element)) { return base; }
 

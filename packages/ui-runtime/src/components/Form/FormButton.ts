@@ -13,6 +13,7 @@ export const MODAL_FORM_BUTTON_SLOT_TYPE = 'modal-form-button';
 export type FormButtonKind = 'submit' | 'exit';
 
 export interface FormButtonProps extends ControlProps, StateBackgroundProps {
+  transition?: string;
   /**
    * `'submit'` presses the native submit (values return via `Form.onSubmit`);
    * `'exit'` closes the form like Esc (`Form.onCancel`, no values). A form must
@@ -67,6 +68,7 @@ export const FormButton: FunctionComponent<FormButtonProps> = ({
       backgroundPressed: states.backgroundPressed,
       backgroundLocked: states.backgroundLocked,
       buttonKind: type,
+      ...layout.transition !== undefined && { __transition: layout.transition },
       ...children === undefined
         ? { label: safeLabelText(label ?? (type === 'submit' ? 'gui.submit' : 'gui.close')), __labelLocalize: label === undefined }
         : { children },

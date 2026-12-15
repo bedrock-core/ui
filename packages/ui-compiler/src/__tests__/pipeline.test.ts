@@ -111,8 +111,7 @@ describe('the compiler, end to end', () => {
   it('emits the screen at the canvas width', () => {
     const screen = definition(document, 'screen');
 
-    expect(screen.size?.[0]).toBe(320);
-    expect(screen.size?.[1]).toBeLessThanOrEqual(210);
+    expect(screen.size).toEqual(['100%', '100%']);
     expect(child(screen, 'bg').texture).toBe('textures/ui/dialog_background_opaque');
   });
 

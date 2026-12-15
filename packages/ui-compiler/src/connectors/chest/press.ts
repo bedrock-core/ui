@@ -1,3 +1,4 @@
+import type { FlexSize } from '@bedrock-core/flexbox';
 import { FULL } from '../../faces';
 import { hitArea, paintArea } from '../../faces/utils/hitArea';
 import { BUTTON_MAPPINGS, CELL, CELL_VAR, placed, SLOT_VAR, whenDisabled, whenEnabled } from './cell';
@@ -16,7 +17,7 @@ export interface PressFaces {
 export interface PressLook extends PressFaces {
   /** The screen-local definition name this button is emitted under, e.g. `press_1`. */
   definition: string;
-  size: [number, number];
+  size: [FlexSize, FlexSize];
   hitSlop?: number;
   /**
    * Every look the button wears when its face follows state, the build's own

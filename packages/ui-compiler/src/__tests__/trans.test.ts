@@ -88,6 +88,42 @@ describe('compiling a Trans', () => {
     expect(compiled.snapshot.trans).toBeUndefined();
   });
 
+  it('keeps both translated destinations inline across the column widths', () => {
+    const Responsive = (): JSX.Element => ScreenRoot({ children: Panel({ stack: true, paddingRight: 220,
+      children: Trans({ responsive: true, width: '100%', i18nKey: 'a.help', components: links }),
+    }) });
+    const compiled = compileFormScreen(Responsive, { namespace: 'a', name: 'responsive_links' });
+    const [paragraph] = controls(compiled, node => node.controls?.some(entry => 'wrap_0' in entry) === true);
+    const variants = paragraph?.controls?.map(entry => Object.values(entry)[0]) ?? [];
+    expect(variants.length).toBeGreaterThan(1);
+    expect(paragraph.size).toEqual(['100% - 220px', '100%cm']);
+
+    // Sample the emitted clip geometry at every integer column width through the wide layout.
+    function heightAt(control: Control, width: number): number {
+      const size = Array.isArray(control.size) ? control.size[1] : undefined;
+      const value = typeof size === 'number' ? size : String(size).replace(' - ', ' + -').split(' + ').map(term =>
+        Number.parseFloat(term) * (term.endsWith('%x') ? width / 100 : 1)).reduce((left, right) => left + right);
+      return Math.max(0, Math.min(Number(control.max_size?.[1]), value));
+    }
+
+    for (let width = 100; width <= 400; width++) {
+      const visible = variants.filter(variant => heightAt(variant, width) > 0
+        && (!variant.controls?.[0]?.lines || heightAt(variant.controls[0].lines, width) > 0));
+      expect(visible).toHaveLength(1);
+      expect(heightAt(visible[0], width)).toBe(Math.max(...variants.map(variant => heightAt(variant, width))));
+    }
+    expect(variants.at(-1)?.max_size?.[1]).toBe(10);
+    for (const variant of variants) {
+      const pieces = JSON.stringify(variant);
+      for (const [locale, words] of Object.entries({ en_US: ['shop', 'rules'], es_ES: ['reglas', 'tienda'] })) {
+        const keys = Object.entries(compiled.lang[locale] ?? {}).filter(([key]) => pieces.includes(key));
+        for (const word of words) { expect(keys.some(([, value]) => value.includes(word))).toBe(true); }
+      }
+      expect(pieces).toContain('100%sm');
+    }
+    expect(compiled.table?.actions).toEqual(expect.arrayContaining([{ to: 'a:shop' }, { to: 'a:rules', replace: true }]));
+  });
+
   it('records its layout when a press runs a handler, so the runtime draws the same entries', () => {
     const handlers = {
       shop: lazy(Button, { onPress: () => undefined }),

@@ -42,6 +42,8 @@ export function buildLocales(): BuildLocales | undefined {
 export interface ComposedRecord {
   readonly s: number;
   readonly l: readonly (readonly { readonly c: readonly string[]; readonly v: string }[])[];
+  /** Minimum column width and number of consecutive lines in each responsive composition. */
+  readonly widths?: readonly { width: number; count: number }[];
 }
 
 /** The widths one render's composing boxes were laid out at, by the order they rendered in. */

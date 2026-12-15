@@ -1,4 +1,5 @@
 import type { ClientAction } from '../core/client-action';
+import type { FlexSize } from './layout';
 
 /** Frames arranged left to right in a single row of a resource-pack texture. */
 export interface FlipbookOptions {
@@ -18,9 +19,9 @@ export interface AsepriteOptions {
 export type AsepriteAnimation = AsepriteOptions & { readonly kind: 'aseprite' };
 export const animationEasingFamilies = ['quad', 'cubic', 'quart', 'quint', 'sine', 'expo', 'circ', 'back', 'elastic', 'bounce'] as const;
 export type AnimationEasing = 'linear' | 'spring' | `${'in' | 'out' | 'in_out'}_${typeof animationEasingFamilies[number]}`;
-export type AnimationVector = readonly [number, number];
+export type AnimationVector<T extends FlexSize = number> = readonly [T, T];
 export type AnimationColor = readonly [number, number, number];
-export type AnimationEndpoint = number | AnimationVector | AnimationColor;
+export type AnimationEndpoint = number | AnimationVector<FlexSize> | AnimationColor;
 declare const imageFrame: unique symbol;
 export type AnimationFrame = { readonly [imageFrame]: true };
 
@@ -89,6 +90,7 @@ function clip<T extends Readonly<Record<string, Track>>>(tracks: T, options: Ani
 
 function timing(options: TimingOptions<number>): AnimationTrack<number>;
 function timing(options: TimingOptions<AnimationVector>): AnimationTrack<AnimationVector>;
+function timing(options: TimingOptions<AnimationVector<FlexSize>>): AnimationTrack<AnimationVector<FlexSize>>;
 function timing(options: TimingOptions<AnimationColor>): AnimationTrack<AnimationColor>;
 
 function timing(options: TimingOptions<AnimationEndpoint>): AnimationTrack<AnimationEndpoint> {
@@ -135,7 +137,7 @@ export const Animation = {
   wait,
   sequence,
   mount: (): AnimationTrigger => ({ kind: 'mount' }),
-  /** Listen for a client-side press on a control with this animationId. */
+  /** Observe a named press alongside its local action or native form submission. */
   press: (target: string): AnimationTrigger => ({ kind: 'press', target }),
   change: (target: string, value: boolean): AnimationTrigger => ({ kind: 'change', target, value }),
   routeEnter: (route: string): AnimationTrigger => ({ kind: 'routeEnter', route }),

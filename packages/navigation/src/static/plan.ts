@@ -27,6 +27,18 @@ export interface NativePlan {
   readonly edges: Readonly<Record<string, number>>;
   readonly entryEdges: Readonly<Record<string, readonly number[]>>;
 }
+export interface ReadingPlan {
+  readonly v: 4;
+  readonly bodies: readonly Body[];
+  readonly initial: number;
+}
+
+export function isReadingPlan(value: unknown): value is ReadingPlan {
+  return typeof value === 'object' && value !== null && 'v' in value && value.v === 4
+    && 'bodies' in value && Array.isArray(value.bodies) && 'initial' in value && typeof value.initial === 'number'
+    && Number.isInteger(value.initial) && value.initial >= 0 && value.initial < value.bodies.length;
+}
+
 export interface Press {
   readonly id: string;
   readonly body: Body;

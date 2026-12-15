@@ -6,6 +6,8 @@ import type { FunctionComponent, JSX } from '../../jsx';
 import { playerOwner } from '../fabric';
 import { present } from './present';
 import { compiledKeyOf, compiledSnapshotOf, compiledTitleOf, compiledRecordOf } from './screens';
+import { transitionScreen } from './transitions';
+import type { TransitionSelection } from '../../components/transition';
 import { beginRenderRequest, closePresentation } from './presentation';
 import { presentVirtualContainer, virtualContainerDescriptor } from '../../hosts/chest/virtual/session';
 import { renderSession } from './notifications';
@@ -29,6 +31,8 @@ import { buildTree, cleanupComponentTree } from './tree';
 import { UncompiledScreenError } from '../types';
 
 export interface RenderOptions {
+  /** Select the size and arrival motion of a compiled form for this presentation. */
+  transition?: TransitionSelection;
   /**
    * Diff every present of a compiled screen against the snapshot its build
    * recorded, and warn on drift: a baked prop that changed, a shape that no
@@ -60,6 +64,10 @@ export function render(
   options: RenderOptions = {},
 ): boolean | Promise<boolean> {
   const record = compiledRecordOf(root);
+
+  if (options.transition !== undefined && record?.snapshot?.transitions) {
+    if (typeof root === 'function') { root = transitionScreen(root, options.transition); } else if (typeof root.type === 'function') { root = { ...root, type: transitionScreen(root.type, options.transition) }; }
+  }
 
   if (compiledTitleOf(root) === undefined) {
     // Preserve the synchronous validation and diagnostic of the form renderer.
@@ -139,11 +147,14 @@ function renderForm(
   // Convert function component to JSX element if needed, then wrap it so
   // TranslationContext is populated at every root — the default i18n
   // instance's resolver, bound to this player, re-derived each build pass.
-  const userRoot: JSX.Element = typeof root === 'function' ? { type: root, props: {} } : root;
+  const element: JSX.Element = typeof root === 'function' ? { type: root, props: {} } : root;
+  const userRoot = shown.snapshot?.transitions
+    ? { ...element, props: { ...element.props, transitionSize: shown.snapshot.transitions.initial } }
+    : element;
   const rootElement: JSX.Element = {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the expander invokes the wrapper with exactly these props
     type: DefaultTranslations as FunctionComponent,
-    props: { owner, children: userRoot },
+    props: { owner, screen: typeof userRoot.type === 'function' ? userRoot.type : undefined, children: userRoot },
   };
 
   // ── Supersede: a present chain is already live for this player. Swap the new

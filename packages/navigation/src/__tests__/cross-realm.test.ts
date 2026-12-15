@@ -102,6 +102,27 @@ it('round-trips the complete destination through two independent realm engines a
   expect(openB).toHaveBeenCalledTimes(1);
 });
 
+it('opens a new root across realms and preserves the source history if the host rejects it', async () => {
+  const a = await realm('root-a');
+  const b = await realm('root-b');
+  const openB = vi.fn(() => b.api.navigationSnapshot(player).history.length === 0);
+
+  a.service.register({ key: 'root-a:menu', kind: 'custom' }, () => true);
+  a.service.register({ key: 'root-a:guide', kind: 'custom' }, () => true);
+  b.service.register({ key: 'root-b:guide', kind: 'custom' }, openB);
+  await a.api.navigateAsync('root-a:menu', player);
+  await a.api.navigateAsync('root-a:guide', player, { checkpoint: { navigatorStates: { guide: stateFor('guide', 'index', 'article') } } });
+  const before = a.api.navigationSnapshot(player);
+
+  expect(before.history).toEqual([{ key: 'root-a:menu' }]);
+  openB.mockReturnValueOnce(false);
+  expect(await a.api.navigateAsync('root-b:guide', player, { resetHistory: true })).toBe(false);
+  expect(a.api.navigationSnapshot(player)).toEqual(before);
+  expect(await a.api.navigateAsync('root-b:guide', player, { resetHistory: true })).toBe(true);
+  expect(b.api.navigationSnapshot(player)).toEqual({ current: { key: 'root-b:guide' }, history: [] });
+  expect(b.api.back(player)).toBe(false);
+});
+
 it('waits for the source virtual container to close before opening another realm', async () => {
   const a = await realm('virtual-realm-a');
   const runtime = await import('@bedrock-core/ui-runtime');

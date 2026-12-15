@@ -1,16 +1,9 @@
 import { FULL, topLeft } from '../../faces';
-import { entryValueBinding } from './entry';
-import { countAmong } from './list';
+import { countGate, type Count } from './list';
 import type { Connector, ControlEntry } from '../types';
 
 /** A two-width region's payload: the list's count entry, and where the widths part. */
-export interface Fits {
-  /** The entry holding how many rows the list shows. */
-  address: number;
-  /** How many the build rendered, so the gates are seeded rather than flashing. */
-  initial: number;
-  /** How many rows were compiled: the largest count a gate has to enumerate. */
-  max: number;
+export interface Fits extends Count {
   /** How many rows the viewport holds at the full width: at most this many, nothing scrolls. */
   fit: number;
 }
@@ -35,7 +28,7 @@ export const fits: Connector<Fits> = (data, face, ctx) => {
     throw new Error(`"${key}" asked which width to show, but holds no two variants to choose between.`);
   }
 
-  const gate = (name: string, variant: ControlEntry, shows: string, seed: boolean): ControlEntry => {
+  const gate = (name: string, variant: ControlEntry, from: number, to: number): ControlEntry => {
     const [inner, look] = Object.entries(variant)[0] ?? ['', {}];
     // The face's own copy of the seed is cleared as it goes inside: from here
     // the entry decides.
@@ -44,15 +37,9 @@ export const fits: Connector<Fits> = (data, face, ctx) => {
     return {
       [name]: {
         type: 'panel',
-        size: control.size ?? FULL,
+        size: FULL,
         ...topLeft,
-        collection_index: data.address,
-        visible: '#visible',
-        property_bag: { '#visible': seed },
-        bindings: [
-          entryValueBinding('#row_count', ctx.collection),
-          { binding_type: 'view', source_property_name: shows, target_property_name: '#visible' },
-        ],
+        ...countGate(ctx.collection, data, from, to),
         controls: [{ [inner]: rest }],
       },
     };
@@ -65,8 +52,8 @@ export const fits: Connector<Fits> = (data, face, ctx) => {
       orientation: 'vertical',
       collection_name: ctx.collection,
       controls: [
-        gate('scrolls', scrolling, countAmong(data.fit + 1, data.max), data.initial > data.fit),
-        gate('fits', fitting, countAmong(0, data.fit), data.initial <= data.fit),
+        gate('scrolls', scrolling, data.fit + 1, data.max),
+        gate('fits', fitting, 0, data.fit),
       ],
     },
   };

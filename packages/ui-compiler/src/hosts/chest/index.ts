@@ -119,15 +119,7 @@ export interface ChestRouting {
   readonly routerFile: string;
 }
 
-/**
- * Where a compiled screen sits on the chest screen: centred both ways.
- *
- * A screen is laid out against the same canvas a server form is, but it is
- * not mounted the way a form is. A form's column hangs from the top because it
- * scrolls; a compiled screen cannot scroll, so its canvas is a fixed box that
- * belongs in the middle of whatever screen size the player has, the way the
- * vanilla chest panel is.
- */
+/** Full-size roots fill the host. An explicitly sized dialog stays centered. */
 export const MOUNT_ANCHOR = 'center';
 
 /** Pack path of an addon's router document. */

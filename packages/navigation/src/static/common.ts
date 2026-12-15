@@ -25,7 +25,7 @@ export interface PublishedScreens {}
 export type ScreenParams<Key extends ScreenKey> = Key extends keyof PublishedScreens
   ? Extract<PublishedScreens[Key], object | undefined> : Readonly<Record<string, JsonValue>> | undefined;
 
-/** Params for a reference route whose destination is chosen at runtime, such as a Catalog selection. */
+/** Params for a reference route whose destination is chosen at runtime. */
 export interface PublishedScreenParams {
   readonly screen: ScreenKey;
   readonly params?: Readonly<Record<string, JsonValue>>;
@@ -297,6 +297,8 @@ export interface ClientNavigationOptions {
   readonly maxDepth?: number;
   /** Flat stacks only: collapse repeated page names and discard the oldest entries beyond maxDepth. Default preserves full history. */
   readonly history?: 'recent';
+  /** Mount fixed-entry, headerless recent-history pages on demand. Server callbacks use the configured history plan. */
+  readonly lazyPages?: boolean;
   /** Flat recent stacks: finite initial histories used by server presentations, in addition to each route's standalone entry. */
   readonly entryStates?: readonly InitialState[];
   /** Positive integer. Maximum combined native history contexts, not a limit on registered screens. Default 128. */
@@ -314,6 +316,8 @@ export interface StaticNavigationOptions {
 }
 
 export interface NavigationContainerProps<Root extends AnyStaticNavigator> {
+  /** Assign client state from the active leaf route, including native Back and direct entry. */
+  readonly onRouteChange?: (name: string) => void;
   readonly initialState?: InitialState<StaticParamList<Root>>;
   readonly ref?: NavigationContainerRef<Root>;
   /** Container initialization on the server, without a client paint acknowledgement. */

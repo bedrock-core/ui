@@ -41,7 +41,11 @@ export function buildUiPack(screens: readonly (CompiledScreen | CompiledFormScre
 
   return {
     screens: packs.flatMap<CompiledScreen | CompiledFormScreen>(pack => pack.screens),
-    hooks: [...containerPack?.hooks ?? [], ...formPack === undefined ? [] : [formPack.hook]],
+    hooks: [
+      ...containerPack?.hooks ?? [],
+      ...formPack ? [formPack.hook] : [],
+      ...formPack?.transitionHook ? [formPack.transitionHook] : [],
+    ],
     documents: [
       ...packs.map(pack => ({ file: pack.routerFile, document: pack.router })),
       ...packs.length === 0 ? [] : [{ file: `ui/core-ui/support/${addon}.json`, document: support }],

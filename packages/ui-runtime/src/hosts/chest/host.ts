@@ -55,11 +55,7 @@ const checkNames = (tree: JSX.Element): void => {
 
 /**
  * What a compiled screen owes its root: exactly one `<Container>`, a host to
- * open from, and content that fits the canvas.
- *
- * The canvas is fixed because the layout is baked: there is no second pass in
- * which something could be made to fit, so the build says what it measured and
- * where to put the overflow.
+ * open from, and a root that fits the canonical viewport.
  */
 const checkRoot = (tree: JSX.Element): void => {
   const root = containerRoot(tree);
@@ -77,9 +73,9 @@ const checkRoot = (tree: JSX.Element): void => {
 
   if (width > CANONICAL_SCREEN.width || height > CANONICAL_SCREEN.height) {
     throw new ContainerScreenError(
-      `The screen's content is ${width} × ${height} and the canvas is `
-      + `${CANONICAL_SCREEN.width} × ${CANONICAL_SCREEN.height}. The canvas is fixed: `
-      + 'shrink something, or put the long part in a <Scroll>.',
+      `The screen's content is ${width} × ${height} and must fit the canonical viewport of `
+      + `${CANONICAL_SCREEN.width} × ${CANONICAL_SCREEN.height}. `
+      + 'Reduce the root size and put overflowing content in a <Scroll>.',
     );
   }
 

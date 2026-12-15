@@ -71,6 +71,23 @@ const screenOf = (): IrDocument => ({
 });
 
 describe('hidden children in an explicit stack', () => {
+  it('fills a fluid column and positions each article once inside its row', () => {
+    const source = screenOf();
+    const column = source.root.children[0]!;
+    if (column.kind !== 'panel') { throw new Error('Stack panel missing'); }
+    column.native = { size: ['100% - 8px', 80] };
+    column.children = [
+      label('first', 0, 'First'),
+      { ...label('second', 20, 'Second'), native: { size: ['100% - 8px', 10], offset: [8, 20] } },
+    ];
+    const [, stack] = find(emit(source), name => name === 'column');
+    expect(stack.size).toEqual(['100% - 8px', '100%c']);
+    expect(child(stack, 'first_row').size).toEqual(['100%', 20]);
+    const second = child(stack, 'second_row');
+    expect(second.size).toEqual(['100%', 10]);
+    expect(child(second, 'second')).toMatchObject({ size: ['100% - 8px', 10], offset: [8, 0] });
+  });
+
   it('hides a pitched row with its static child', () => {
     const source = screenOf();
     const column = source.root.children[0]!;

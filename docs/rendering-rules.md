@@ -38,24 +38,6 @@ the same hitbox and stays inside the footer with or without pagination.
 
 ## Native regression
 
-From `examples/`, run:
-
-```powershell
-corepack yarn workspace @bedrock-core/ui-tests check:catalog-faces
-corepack yarn workspace @bedrock-core/ui-tests test:catalog-faces
-```
-
-The ClientRunner suite opens the production Economy, Shop and Showcase catalogs
-from copies of their complete built packs. It checks Config and Guide at rest,
-under the pointer and after moving away. Separate native forms supply explicit
-unavailable Config and Guide entries through the same generated Catalog UI.
-
-Use bevel and outer-border pixels to distinguish faces. The Ore secondary hover
-and disabled textures share fill colors; their outer borders differ. Screen
-recognition uses the Catalog header and divider, outside the tested buttons.
-Captures and per-state pixel observations are retained under
-`examples/ui-tests/test-results/catalog-faces/`.
-
 `test:guide-history` checks actual Guide footer borders, square Index geometry
 and alignment with Previous/Next, alongside local Back and server boundaries.
 Its captures and measured bounds are retained under

@@ -106,9 +106,6 @@ export interface HostContract {
    * `<Form>`" on one screen and "a container has no native form" on another.
    */
   refuse(kind: ComponentKind): Error;
-  /**
-   * What the host demands of the root itself, beyond the rules every screen
-   * obeys — a compiled screen names its entity and fits a fixed canvas.
-   */
+  /** Validate requirements specific to this host, such as a container's slot names. */
   check?(tree: JSX.Element): void;
 }

@@ -1,4 +1,4 @@
-import { interpolate, type DisplayText } from '@bedrock-core/i18n';
+import { interpolate, resolveDisplay, type DisplayText } from '@bedrock-core/i18n';
 import type { RawMessage } from '@minecraft/server';
 import { buildLocales } from '../core/render/buildPass';
 import { useTranslationResolver } from '../data/Translation';
@@ -6,6 +6,7 @@ import { FunctionComponent, JSX } from '../jsx';
 import { isAnimationTrack, type AnimationColor, type AnimationTrack } from './animation';
 import { ControlProps, withControl } from './control';
 import { labelFontFields, type LabelFont } from './Form/controlPayload';
+import type { ClientChoice, ClientColor, ClientState, ClientValueState } from '../hooks/useClientState';
 
 /** Public alias of the shared label font union (single source: controlPayload). */
 export type TextFont = LabelFont;
@@ -45,6 +46,8 @@ export interface TextStyle {
 
 export interface TextProps extends ControlProps {
   font?: TextFont;
+  /** Carry text supplied when the screen opens, including values from an external registry. */
+  live?: boolean;
 
   /**
    * Scale multiplier relative to the standard "normal" glyph size. Defaults to 1.0.
@@ -59,7 +62,7 @@ export interface TextProps extends ControlProps {
    * compiled static keys also resolve on the client. A dynamic container value
    * carries the display string resolved by the host's translation context.
    */
-  children?: DisplayText;
+  children?: DisplayText | number | boolean;
 
   /**
    * 'break-word': automatically wrap at word boundaries, with hyphens for mid-word breaks.
@@ -103,7 +106,7 @@ export interface TextProps extends ControlProps {
    * cannot carry a code of its own. Honoured by compiled screens; a serialized
    * screen's payload has no field for it and paints the default.
    */
-  color?: AnimationColor | AnimationTrack<AnimationColor>;
+  color?: ClientColor | AnimationTrack<AnimationColor>;
 
   /**
    * Where the glyphs sit in the label's box (JSON UI `text_alignment`), which
@@ -159,7 +162,7 @@ export function safeLabelText(text: string): string {
 }
 
 export const Text: FunctionComponent<TextProps> = ({
-  children,
+  children: content,
   __translations: translations,
   font,
   scale,
@@ -167,15 +170,25 @@ export const Text: FunctionComponent<TextProps> = ({
   overflow,
   maxLines,
   maxLength,
-  __textDynamic,
+  live,
+  __textDynamic = live,
   offsetX,
   offsetY,
   shadow,
-  color,
+  color: tint,
   textAlign,
   hug,
   ...rest
-}: TextProps & ComposedTextProps): JSX.Element => {
+}: Omit<TextProps, 'children' | 'color'> & ComposedTextProps & {
+  children?: TextProps['children'] | ClientState | ClientValueState<number | string> | ClientChoice<string | number | boolean>;
+  color?: TextProps['color'] | ClientValueState<ClientColor> | ClientChoice<ClientColor>;
+}): JSX.Element => {
+  const hasClientText = typeof content === 'object' && content !== null && ('option' in content || 'select' in content || 'state' in content);
+  const children = hasClientText
+    ? String('state' in content ? (content.state.initial ? content.on : content.off) : content.initial)
+    : typeof content === 'number' || typeof content === 'boolean' ? String(content) : content;
+  const hasClientColor = tint !== undefined && ('option' in tint || 'state' in tint);
+  const color = hasClientColor ? undefined : tint;
   const resolvedScale = scale ?? 1.0;
   // Shared mapping (controlPayload): font alias + scale over the font_size:small 0.5× base.
   const labelFont = labelFontFields({ font, scale });
@@ -209,7 +222,13 @@ export const Text: FunctionComponent<TextProps> = ({
 
   // Composed per language: laid out in the default language, and never rewritten
   // by the layout, since the build draws it through a key of its own.
-  const composed = translations === undefined ? undefined : composedValues(translations);
+  const locales = buildLocales();
+  const variants = locales && translateKey !== undefined && rawChild
+    ? Object.fromEntries(Object.entries(locales.tables).map(([locale, table]) =>
+        [locale, resolveDisplay(key => table[key] ?? locales.tables[locales.defaultLocale]?.[key], rawChild)]))
+    : undefined;
+  const baked = translations ?? (hasArgs && Array.isArray(withArgs) && __textDynamic !== true ? variants : undefined);
+  const composed = baked && composedValues(baked);
 
   if (composed !== undefined) {
     isLocalized = true;
@@ -229,10 +248,7 @@ export const Text: FunctionComponent<TextProps> = ({
       resolvedText = interpolate(resolvedText, params);
     }
   } else {
-    // String auto-detection: a resolver hit means it is a key this world
-    // publishes — localize it. A miss paints literally, which is ALSO what an
-    // unmatched key does client-side, so a foreign key the server has not
-    // seen still resolves on the client; only its wrap metrics approximate.
+    // A matching key uses the locale lookup for layout and stays a key on the client.
     const candidate = stringChild ?? '';
     const hit = candidate === '' ? undefined : resolver?.(candidate);
 
@@ -281,7 +297,9 @@ export const Text: FunctionComponent<TextProps> = ({
       ? (rpWraps ? TEXT_SHADOW_WRAP_TYPE : TEXT_SHADOW_TYPE)
       : (rpWraps ? TEXT_WRAP_TYPE : 'text'),
     props: {
-      ...withControl({ ...rest, ...isAnimationTrack(color) ? { __animationProps: { color } } : {} }),
+      ...withControl({ ...rest, ...isAnimationTrack(color) || (Array.isArray(color) && color.length === 4) ? { __animationProps: { color } } : {} }),
+      ...(hasClientText && { __clientText: content }),
+      ...(hasClientColor && { __clientColor: tint }),
       // The COMMON font slot at [606-688]. Assigning an existing key does not move
       // it, so this overwrites withControl's 'default' in place rather than
       // appending — the RP's label leaves read the font from here for every cell
@@ -303,7 +321,10 @@ export const Text: FunctionComponent<TextProps> = ({
       ...textAlign === undefined ? {} : { __textAlign: textAlign },
       // Composed translations are already baked for each language; carrying the
       // runtime render would replace them with a string composed without layout.
-      ...__textDynamic === true && composed === undefined ? { __textDynamic: true } : {},
+      ...__textDynamic === true && composed === undefined && !hasClientText ? { __textDynamic: true } : {},
+      // An uncomposed RawMessage still needs the player's language and context.
+      ...'__valueSource' in rest && __textDynamic === true && !composed && !hasClientText
+      && (live === true || typeof tail !== 'string') && { __forceText: true },
       value: { tail },
       __textMetrics: {
         font,
@@ -315,6 +336,7 @@ export const Text: FunctionComponent<TextProps> = ({
         // For raw text this equals the tail; for localized text it's the
         // server-side resolution (the client paints its own).
         resolvedText,
+        ...variants ? { variants: Object.values(variants) } : {},
         // True for localized texts: the tail holds a key or RawMessage the
         // client resolves, so the layout phase must never rewrite it with
         // processed display text. Raw text DOES get its wrapped/truncated

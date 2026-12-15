@@ -292,7 +292,7 @@ describe('compiling a modal screen', () => {
     // client.
     const Choosing = (): JSX.Element => Form({
       children: Panel({
-        width: 328,
+        width: 320,
         children: [
           jsx(Toggle, { name: 'sound' }),
           jsx(Dropdown as unknown as FunctionComponent, {

@@ -84,7 +84,7 @@ export function buildScreenOnce(
   const element: JSX.Element = {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the expander invokes the wrapper with exactly these props
     type: DefaultTranslations as FunctionComponent,
-    props: { owner, children: userRoot },
+    props: { owner, screen: typeof userRoot.type === 'function' ? userRoot.type : undefined, children: userRoot },
   };
 
   // A build render is what freezes a layout, so it is compiled by definition.

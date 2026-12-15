@@ -1,18 +1,22 @@
-import { FORM_DETAILS_BINDING, FORM_LOOK_PREFIX } from '@bedrock-core/ui-runtime/compile';
+import type { FlexSize } from '@bedrock-core/flexbox';
+import { FORM_DETAILS_BINDING } from '@bedrock-core/ui-runtime/compile';
+import { pressObservers, type PressSignal } from '../../client-press';
 import { FULL, topLeft } from '../../faces';
 import { hitArea, paintState } from '../../faces/utils/hitArea';
-import { ENTRY_PROPERTY, entryHost, entryValueBinding, whenEnabled } from './entry';
+import { ENTRY_PROPERTY, entryHost, whenEnabled } from './entry';
+import { lookGate } from './look';
 import type { Addressed, Connector, ControlEntry, Definitions, Emit } from '../types';
 
 /** One button look, as the face pass shared it: every state, qualified. */
 export interface PressLook {
   /** The screen-local definition name this look is emitted under, e.g. `press_1`. */
   definition: string;
+  pressEvents?: PressSignal[];
   /**
    * The button's box. The definition is sized to it, so one look serves one size — or all of
    * the box its host stands in, for a hugging button, whose host is sized to its text.
    */
-  size: [number, number] | ['100%', '100%'];
+  size: [FlexSize, FlexSize];
   hitSlop?: number;
   rest: string;
   hover: string;
@@ -30,28 +34,13 @@ export interface PressLook {
   looks?: { address: number; states: readonly Omit<PressLook, 'definition' | 'size' | 'looks'>[] };
 }
 
-/** The property a gate reads the worn look from. */
-const LOOK_PROPERTY = '#look';
-
 /** One look's face, drawn while the entry names it. */
-const lookGate = (index: number, address: number, face: string, collection: string): ControlEntry => ({
+const lookFace = (index: number, address: number, face: string, collection: string): ControlEntry => ({
   [`look_${String(index)}`]: {
     type: 'panel',
     size: FULL,
     ...topLeft,
-    collection_index: address,
-    // Seeded with what the build drew, so a frame-late binding shows the
-    // compiled look rather than nothing.
-    property_bag: { '#visible': index === 0 },
-    visible: '#visible',
-    bindings: [
-      entryValueBinding(LOOK_PROPERTY, collection),
-      {
-        binding_type: 'view',
-        source_property_name: `(${LOOK_PROPERTY} = '${FORM_LOOK_PREFIX}${String(index)}')`,
-        target_property_name: '#visible',
-      },
-    ],
+    ...lookGate(collection, address, index),
     controls: [{ [`face@${face}`]: {} }],
   },
 });
@@ -78,7 +67,7 @@ const stateControl = (
         size: FULL,
         ...topLeft,
         collection_name: collection,
-        controls: look.looks.states.map((state, index) => lookGate(index, look.looks?.address ?? 0, pick(state), collection)),
+        controls: look.looks.states.map((state, index) => lookFace(index, look.looks?.address ?? 0, pick(state), collection)),
       },
     });
 
@@ -106,6 +95,13 @@ export const press: Connector<Addressed> = (data, face, ctx) =>
  */
 export const pressDefs = (look: PressLook, ctx: Emit): Definitions => {
   const { definition } = look;
+  const controls = [
+    stateControl('default', look, state => state.rest, look.rest, ctx.collection),
+    stateControl('hover', look, state => state.hover, look.hover, ctx.collection),
+    stateControl('pressed', look, state => state.pressed, look.pressed, ctx.collection),
+  ].map(entry => paintState(entry, look.hitSlop));
+
+  if (look.pressEvents) { controls.push(...pressObservers(look.pressEvents)); }
 
   return {
     [`${definition}_states`]: {
@@ -125,11 +121,7 @@ export const pressDefs = (look: PressLook, ctx: Emit): Definitions => {
       ],
       // The response index belongs to the native button that reports the press.
       bindings: [{ ...FORM_DETAILS_BINDING }],
-      controls: [
-        stateControl('default', look, state => state.rest, look.rest, ctx.collection),
-        stateControl('hover', look, state => state.hover, look.hover, ctx.collection),
-        stateControl('pressed', look, state => state.pressed, look.pressed, ctx.collection),
-      ].map(entry => paintState(entry, look.hitSlop)),
+      controls,
     },
 
     [definition]: {

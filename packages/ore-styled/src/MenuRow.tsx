@@ -1,12 +1,12 @@
 /** @jsxImportSource @bedrock-core/ui-runtime */
-import type { ControlProps, JSX, PressEvent } from '@bedrock-core/ui-runtime';
+import type { ButtonProps, ControlProps, JSX, PressEvent } from '@bedrock-core/ui-runtime';
 import type { DisplayText } from '@bedrock-core/i18n';
 import { Button, Image, Panel, Text, useTranslationResolver } from '@bedrock-core/ui-runtime';
-import type { DestinationKey } from '@bedrock-core/navigation';
-import { Link } from '@bedrock-core/navigation';
+import type { ClientRouteDestination, DestinationOptions, RegisteredScreenName, ScreenDestination } from '@bedrock-core/navigation';
+import { Link, useLinkProps } from '@bedrock-core/navigation';
 import { theme } from './tokens';
 
-export interface MenuRowProps extends ControlProps {
+interface RowAppearance extends ControlProps {
   /** Leading thumbnail texture. Omit for a text-only row. */
   icon?: string;
   /** Thumbnail edge in px. Defaults to the theme's row icon size. */
@@ -31,19 +31,26 @@ export interface MenuRowProps extends ControlProps {
    * disappeared as soon as two levels sat next to each other.
    */
   depth?: number;
-  onPress?: (event: PressEvent) => unknown | Promise<unknown>;
-  /**
-   * The screen this row opens, `<addon>:<name>`. A row with one is a `<Link>`,
-   * so where it leads is data rather than a handler — which is what lets an
-   * index of rows be shown by an addon running none of this one's script.
-   */
-  to?: DestinationKey;
-  /** With `to`: take the place of the screen this row is on rather than stacking over it. */
-  replace?: boolean;
   /** Truncates a literal title to this many UTF-16 code units. */
   titleMaxLength?: number;
   /** Truncates a literal subtitle without changing whether the line exists. */
   subtitleMaxLength?: number;
+}
+
+export type MenuRowProps<Scope extends RegisteredScreenName | undefined = undefined> = RowAppearance & (
+  | ClientRouteDestination<Scope>
+  | { to: ScreenDestination; params?: DestinationOptions['params']; replace?: boolean; route?: never; in?: never; onPress?: never }
+  | { onPress?: (event: PressEvent) => unknown | Promise<unknown>; route?: never; in?: never; to?: never; params?: never; replace?: never }
+);
+
+function hasRoute<Scope extends RegisteredScreenName | undefined>(props: MenuRowProps<Scope>): props is RowAppearance & ClientRouteDestination<Scope> {
+  return props.route !== undefined;
+}
+
+function RouteInput<Scope extends RegisteredScreenName | undefined>({ destination, surface }: {
+  destination: ClientRouteDestination<Scope>; surface: ButtonProps;
+}): JSX.Element {
+  return Button({ ...surface, ...useLinkProps<Scope>(destination) });
 }
 
 /**
@@ -54,25 +61,29 @@ export interface MenuRowProps extends ControlProps {
  * A disabled row keeps its face (there is no disabled option texture) and greys its
  * text instead, matching how the button variants signal the same state.
  */
-export function MenuRow({
-  icon,
-  iconSize,
-  title,
-  subtitle,
-  chevron = true,
-  selected = false,
-  depth = 0,
-  enabled = true,
-  onPress,
-  to,
-  replace,
-  titleMaxLength,
-  subtitleMaxLength,
-  testId,
-  testRole,
-  testName,
-  ...layout
-}: MenuRowProps): JSX.Element {
+export function MenuRow<const Scope extends RegisteredScreenName | undefined = undefined>(props: MenuRowProps<Scope>): JSX.Element {
+  const {
+    icon,
+    iconSize,
+    title,
+    subtitle,
+    chevron = true,
+    selected = false,
+    depth = 0,
+    enabled = true,
+    onPress,
+    to,
+    route: _route,
+    in: _scope,
+    params,
+    replace,
+    titleMaxLength,
+    subtitleMaxLength,
+    testId,
+    testRole,
+    testName,
+    ...layout
+  } = props;
   const row = theme.components.menuRow;
   const { font, scale } = row.textStyle;
   const titleColor = enabled ? row.textStyle.color : row.textStyle.disabledColor;
@@ -161,9 +172,19 @@ export function MenuRow({
     testName,
   };
 
+  let input: JSX.Element;
+
+  if (hasRoute(props)) {
+    input = <RouteInput<Scope> destination={props} surface={surface} />;
+  } else if (to !== undefined) {
+    input = Link({ ...surface, to, params, replace });
+  } else {
+    input = Button({ ...surface, onPress });
+  }
+
   return (
     <Panel alignSelf={'stretch'} marginLeft={styled.marginLeft} {...layout}>
-      {to === undefined ? Button({ ...surface, onPress }) : Link({ ...surface, to, ...replace === true ? { replace: true } : {} })}
+      {input}
       {face}
     </Panel>
   );

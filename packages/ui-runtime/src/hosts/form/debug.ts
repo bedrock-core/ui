@@ -8,7 +8,7 @@ export const debugDiff = (tree: JSX.Element, snapshot: CompiledSnapshot, screen:
   const lines: string[] = [];
   // Carrier-aware, the same way the build fingerprinted it: the snapshot's
   // own ordinals mark the visibles, so the two strings compare like for like.
-  const shape = shapeOf(tree, analyze(tree, visiblesAt(tree, snapshot.vis), undefined, snapshot.texts));
+  const shape = shapeOf(tree, analyze(tree, visiblesAt(tree, snapshot.vis), undefined, snapshot.texts, snapshot.textures));
 
   if (shape !== snapshot.shape) {
     lines.push(

@@ -1,0 +1,33 @@
+{
+  "format_version": 3,
+  "header": {
+    "name": "Shop BP",
+    "description": "Field menu",
+    "uuid": "92818e2a-0274-525e-ac60-f80fd8c52e67",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.ts",
+      "uuid": "1ab180fc-4c1e-53cf-8bcc-2f25a22d5340"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "e0d959da-0b3a-532f-858e-e77560ec646d",
+      "version": "1.0.0"
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ],
+  "namespace": "shop"
+}

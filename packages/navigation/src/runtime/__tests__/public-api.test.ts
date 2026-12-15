@@ -82,7 +82,7 @@ describe('standalone navigation entry points', () => {
     expect(Object.hasOwn(alias, 'navigation')).toBe(false);
     expect(Object.hasOwn(alias, 'ScreensRegistry')).toBe(false);
     expect(Object.keys(extension).sort()).toEqual([
-      'checkpoint', 'createNavigatorFactory', 'currentLocation', 'openScreen', 'renderDestination', 'setNavigator',
+      'checkpoint', 'createNavigatorFactory', 'currentLocation', 'hasBackDestination', 'openScreen', 'renderDestination', 'setNavigator',
     ]);
   });
 
@@ -94,9 +94,11 @@ describe('standalone navigation entry points', () => {
     expect(historyOf(player)).toEqual(['alias:home']);
     expect(navigation.navigate('alias:edit', player, { replace: true })).toBe(true);
     expect(extension.currentLocation(player)?.key).toBe('alias:edit');
+    expect(extension.hasBackDestination(player)).toBe(true);
     expect(historyOf(player)).toEqual(['alias:home']);
     expect(alias.back(player)).toBe(true);
     expect(extension.currentLocation(player)?.key).toBe('alias:home');
+    expect(extension.hasBackDestination(player)).toBe(false);
     expect(alias.back(player)).toBe(false);
     alias.closeUi(player);
     expect(extension.currentLocation(player)).toBeUndefined();

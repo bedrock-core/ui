@@ -22,6 +22,46 @@ function app() {
 }
 
 describe('static navigation compilation', () => {
+  it('rejects a client route that would need a server response', () => {
+    const Navigation = createStaticNavigation(createStackNavigator({
+      screens: { A: () => node(Link, { route: 'B' }), B: () => text('B') },
+      screenOptions: { headerShown: false },
+    }), { clientNavigation: { mode: 'server' } });
+    expect(() => compileFormScreen(() => Screen({ children: node(Navigation) }), { namespace: 'reader', name: 'strict' }))
+      .toThrow(/Route "B" from "A" cannot stay in this form/);
+  });
+  it('compiles a cyclic reading stack with one toggle per link regardless of the history budget', () => {
+    const ids = Array.from({ length: 10 }, (_, index) => 'Article' + index);
+    const screens = Object.fromEntries(ids.map((id, i) => [id, () => Panel({ children: [
+      text(id), node(Link, { route: ids[(i + 1) % ids.length], width: 70, height: 20 }), node(Link, { action: CommonActions.goBack(), width: 40, height: 20 }),
+    ] })]));
+    const Navigation = createStaticNavigation(createStackNavigator({ screens, screenOptions: { headerShown: false } }), {
+      clientNavigation: { lazyPages: true, history: 'recent', maxStates: 1, maxDepth: 0, fallback: 'error' },
+    });
+    const result = compileFormScreen(() => Screen({ children: node(Navigation) }), { namespace: 'reader', name: 'cycle' });
+    expect(result.snapshot.data?.['navigation:root']).toMatchObject({ v: 4, initial: 0 });
+    expect(Object.keys(result.document).filter(key => /^reading_0_page_\d+$/.test(key))).toHaveLength(10);
+    const inputs: Control[] = [];
+    const branches: Control[] = [];
+    eachControl(result.document, (key, control) => {
+      if (control.type === 'toggle') { inputs.push(control); }
+      if (key.startsWith('children_') && control.factory) { branches.push(control); }
+    });
+    for (const id of ids.keys()) {
+      const page = result.document['reading_0_page_' + id] as Control;
+      expect(page).not.toHaveProperty('$read_reader');
+      expect(page.controls?.[0]?.reading.$read_reader).toBe("($read_scope + '_state')");
+    }
+    expect(branches).toHaveLength(10);
+    for (const branch of branches) {
+      expect(branch.factory?.control_name).toBeUndefined();
+      expect(branch.factory?.control_ids?.page).toMatch(/^reader_cycle\.reading_0_page_\d+$/);
+      expect(branch.factory?.factory_variables).toEqual(expect.arrayContaining(['$read_scope', '$read_parent']));
+      expect(branch.property_bag).toMatchObject({ '#read_selected': 0, '#read_pages_0': [], '#read_pages_1': ['page'] });
+    }
+    expect(inputs).toHaveLength(20);
+    expect(inputs.every(input => input.radio_toggle_group && input.toggle_group_default_selected === -1)).toBe(true);
+  });
   it('composes public custom factories without losing nested route scope or the shared native plan', () => {
     const createFramedStack = createNavigatorFactory('stack', ({ route, children }) => Panel({
       width: '100%', height: '100%', children: [text(`Frame ${route.name}`), children],

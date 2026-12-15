@@ -1,5 +1,5 @@
 import { system, type Player } from '@minecraft/server';
-import type { DisplayText } from '@bedrock-core/ui-runtime';
+import { staticPresentationTitle, waitForTransition, type DisplayText, type StaticScreenRecord, type TransitionSelection } from '@bedrock-core/ui-runtime';
 import { endRender, releaseRender, renderSession, showCompiledTitle, staticScreen, staticScreens } from '@bedrock-core/ui-runtime';
 import { currentLocation, noteShown, popHistory, pushHistory } from './history';
 import { navigate } from './navigate';
@@ -22,6 +22,7 @@ import { navigate } from './navigate';
  * walk ends with it.
  */
 export interface ScreenReference {
+  readonly transitions?: StaticScreenRecord['transitions'];
   /** `<addon>:<name>`, the same key the screen is navigated by. */
   readonly key: string;
   /** The compiled title the client picks the layout by. */
@@ -45,7 +46,7 @@ export interface ScreenReference {
  * them. A reference is written by the build and read by other realms, so they
  * are plain data.
  */
-export type ReferenceTarget = { readonly to: string; readonly params?: Readonly<Record<string, unknown>>; readonly replace?: true } | { readonly back: true } | null;
+export type ReferenceTarget = import('../Link').LinkTarget | null;
 
 /** This bundle's compiled screens, as the wire table published through @bedrock-core. */
 export function screenReferences(): Readonly<Record<string, ScreenReference>> {
@@ -53,6 +54,7 @@ export function screenReferences(): Readonly<Record<string, ScreenReference>> {
 
   for (const record of staticScreens()) {
     screens[record.key] = { key: record.key, title: record.title, values: record.values,
+      ...record.transitions && { transitions: record.transitions },
       targets: record.actions.map(action => isReferenceTarget(action) ? action : null) };
   }
 
@@ -74,6 +76,7 @@ export function staticReference(key: string): ScreenReference | undefined {
   return record === undefined
     ? undefined
     : { key: record.key, title: record.title, values: record.values,
+        ...record.transitions && { transitions: record.transitions },
         targets: record.actions.map(action => isReferenceTarget(action) ? action : null) };
 }
 
@@ -125,6 +128,7 @@ export async function presentReference(
   lookup: (key: string) => ScreenReference | undefined,
   key: string,
   player: Player,
+  transition?: TransitionSelection,
 ): Promise<WalkResult> {
   const walked: string[] = [];
   let current = key;
@@ -174,13 +178,17 @@ export async function presentReference(
     }
 
     while (screen !== undefined) {
-      const selection = await showCompiledTitle(player, screen.title, [...screen.values]);
+      const selection = await showCompiledTitle(player, staticPresentationTitle(screen, transition), [...screen.values]);
 
       if (!isCurrent()) { return 'handed-off'; }
 
       const target = selection === undefined ? null : screen.targets[selection] ?? null;
 
       if (target === null) { return 'done'; }
+
+      transition = target.transition === undefined ? undefined : { enter: target.transition };
+
+      if (transition && (!await waitForTransition(player) || !isCurrent())) { return 'handed-off'; }
 
       if ('back' in target) {
         const previous = walked.pop();
@@ -206,6 +214,7 @@ export async function presentReference(
       // Only a destination with its own host can receive runtime parameters.
       if (screen === undefined) {
         const accepted = navigate(current, player, {
+          ...transition && { transition },
           ...target.params === undefined ? {} : { params: target.params },
           ...target.replace === true ? { replace: true } : {},
         });

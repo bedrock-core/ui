@@ -3,6 +3,7 @@ import {
   type SelectOption, text, textDef, texture, TEXTURE_DEF, toggleWidget, visible,
 } from '../../connectors/form';
 import type { TextStyle } from '../../faces';
+import { collectionStack } from '../../connectors/form/collection';
 import { THUMB_HEIGHT, THUMB_WIDTH, TRACK_HEIGHT } from '../../faces/primitives/slider';
 import { type ButtonNode, type FacedNode, faceSignature, lookOf, pressAddress, pressSizeOf } from '../../nodes/primitives/button';
 import { collectKind } from '../../nodes';
@@ -18,6 +19,7 @@ import type { Emit, HostEmit, IrNode } from '../../nodes/utils/types';
 import type { PanelNode } from '../../nodes/primitives/panel';
 import { ENTRY_PROPERTY, entrySource } from '../../connectors/form/entry';
 import { sliderValueControl } from './slider-value';
+import { bindClientValue } from '../../client-values';
 
 /**
  * How a form draws the kinds a chest draws with items.
@@ -81,11 +83,14 @@ const facesOf = (node: ButtonNode, ctx: Emit): { id: string; rest: string; hover
  *
  * A button whose look holds still shares one definition with every button of
  * the same look. One whose look follows state has the entry that names the
- * look baked into its gates, so it keeps a definition of its own.
+ * look baked into its gates, so it keeps a definition of its own. A press
+ * observer belongs to the mechanism, while the faces remain shared.
  */
 const pressKey = (node: ButtonNode): string =>
   (node.looks === undefined ? faceId('button', faceSignature(lookOf(node))) : `looks:${node.name}`)
-  + (node.hitSlop === undefined ? '' : `:hit:${String(node.hitSlop)}`);
+  + (node.native?.size?.some(value => typeof value === 'string') ? ':fluid' : '')
+  + (node.hitSlop === undefined ? '' : `:hit:${String(node.hitSlop)}`)
+  + (node.pressEvents === undefined ? '' : ':event:' + node.pressEvents.map(signal => signal.event).join(':'));
 
 /** One version of a carried look, gated on the entry naming the look worn. */
 const wrapLook = (node: IrNode, entry: ControlEntry, ctx: Emit): ControlEntry => {
@@ -159,8 +164,10 @@ const nativeField = (node: IrNode, entry: ControlEntry, ctx: Emit): ControlEntry
         name: node.name, address: node.address, definition: 'core_ui_form_components.slider_body',
         props: {
           ...pinnedEnabled(node), ...node.mount,
-          $travel_size: [Math.max(0, node.rect.width - (node.thumbWidth ?? THUMB_WIDTH)), node.thumbHeight ?? THUMB_HEIGHT],
-          $bar_size: [node.rect.width, node.trackHeight ?? TRACK_HEIGHT],
+          $travel_size: [typeof node.native?.size?.[0] === 'string'
+            ? `100% - ${node.thumbWidth ?? THUMB_WIDTH}px`
+            : Math.max(0, node.rect.width - (node.thumbWidth ?? THUMB_WIDTH)), node.thumbHeight ?? THUMB_HEIGHT],
+          $bar_size: [typeof node.native?.size?.[0] === 'string' ? '100%' : node.rect.width, node.trackHeight ?? TRACK_HEIGHT],
           $thumb_size: [node.thumbWidth ?? THUMB_WIDTH, node.thumbHeight ?? THUMB_HEIGHT],
           ...node.valueRange === undefined ? {} : { $value_content: `${ctx.ns}.slider_value_${node.address}` },
         },
@@ -231,8 +238,9 @@ export const FORM_EMIT: HostEmit = {
       ctx,
     ),
 
-    list: (node: ListNode, entry, ctx): ControlEntry =>
-      list({ address: node.countEntry, initial: node.initial, max: node.rows.length }, entry, ctx),
+    list: (node: ListNode, entry, ctx): ControlEntry => node.factory
+      ? collectionStack(node, node.factory.tag, entry, ctx)
+      : list({ address: node.countEntry, initial: node.initial, max: node.rows.length }, entry, ctx),
 
     fits: (node: ScrollNode, entry, ctx): ControlEntry => {
       if (node.wide === undefined) {
@@ -246,8 +254,16 @@ export const FORM_EMIT: HostEmit = {
 
     field: nativeField,
 
-    texture: (node: ImageNode, entry, ctx): ControlEntry =>
-      texture({ name: node.name, address: node.address ?? 0, definition: TEXTURE_DEF }, entry, ctx),
+    texture: (node: ImageNode, entry, ctx): ControlEntry => {
+      const source = node.clientValues?.color;
+      const definition = source ? TEXTURE_DEF + '_' + source.name : TEXTURE_DEF;
+      const first = !ctx.defs[definition];
+      const result = texture({ name: node.name, address: node.address ?? 0, definition }, entry, ctx);
+
+      if (first && source) { bindClientValue(ctx.defs[definition], { color: source }); }
+
+      return result;
+    },
   },
 
   // One definition per distinct look, named before any is emitted so a face
@@ -262,7 +278,7 @@ export const FORM_EMIT: HostEmit = {
     // A button the engine routes has no press to report, so it needs no
     // mechanism definition — only the shared faces, which the face pass has
     // already emitted.
-    for (const node of collectKind(root, 'button').filter(button => button.action === undefined)) {
+    for (const node of collectKind(root, 'button').filter(button => button.action === undefined && !button.collection)) {
       const key = pressKey(node);
 
       if (!ctx.faceNames.has(key)) {
@@ -271,6 +287,7 @@ export const FORM_EMIT: HostEmit = {
         ctx.faceNames.set(key, definition);
         Object.assign(document, pressDefs({
           definition,
+          ...node.pressEvents && { pressEvents: node.pressEvents },
           ...node.hitSlop === undefined ? {} : { hitSlop: node.hitSlop },
           size: pressSizeOf(node),
           ...facesOf(node, ctx),
@@ -302,7 +319,11 @@ export const FORM_EMIT: HostEmit = {
         const size: [number, number] | ['default', 'default'] = node.hug === true ? ['default', 'default'] : sizeOf(node.rect);
 
         ctx.textNames.set(signature, definition);
-        document[definition] = textDef({ definition, size, style: styleOf(node) }, ctx.collection);
+        const label = textDef({ definition, size, style: styleOf(node) }, ctx.collection);
+
+        if (node.clientValues) { bindClientValue(label, node.clientValues); }
+
+        document[definition] = label;
       }
     }
   },

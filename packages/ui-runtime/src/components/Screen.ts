@@ -1,6 +1,7 @@
 import { HostContext } from '../core/hostContext';
 import { SCREEN_TYPE } from '../core/roots';
 import type { FunctionComponent, JSX } from '../jsx';
+import type { ScreenTransitions } from './transition';
 
 /**
  * The host `type` emitted by {@link Screen}. Registered transparent: it has no
@@ -11,6 +12,8 @@ import type { FunctionComponent, JSX } from '../jsx';
 export { SCREEN_TYPE };
 
 export interface ScreenProps {
+  /** Animate the form independently of the vanilla screen's sliding content. */
+  transitions?: ScreenTransitions;
   /** Stable screen identity in opt-in compiler test metadata. */
   testId?: string;
   /** The screen's content, laid out against the form canvas. */
@@ -43,10 +46,11 @@ export interface ScreenProps {
  * }
  * ```
  */
-export const Screen: FunctionComponent<ScreenProps> = ({ children, testId, static: isStatic }: ScreenProps): JSX.Element =>
+export const Screen: FunctionComponent<ScreenProps> = ({ children, testId, static: isStatic, transitions }: ScreenProps): JSX.Element =>
   HostContext({
     value: 'form-action',
-    children: { type: SCREEN_TYPE, props: { children, ...testId === undefined ? {} : { testId }, ...isStatic === true ? { static: true } : {} } },
+    children: { type: SCREEN_TYPE, props: { children, ...testId === undefined ? {} : { testId }, ...isStatic === true ? { static: true } : {},
+      ...transitions && { __transitions: transitions } } },
   });
 
 /** Whether a built screen declared itself static; read by the build off the root. */

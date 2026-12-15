@@ -55,6 +55,8 @@ export interface Fiber {
   dispatcher: Dispatcher; // phase-specific
   // Snapshot of context values visible during last evaluation
   contextSnapshot?: ContextSnapshot;
+  /** The exact caller of this component during compiler evaluation. */
+  buildElement?: JSX.Element;
   // Effects scheduled during the last evaluation
   pendingEffects: { slotIndex: number; effect: () => (() => void) | void; deps?: readonly unknown[] | undefined }[];
   /** Who this render belongs to: keys the fiber and decides what its hooks may reach. */

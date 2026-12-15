@@ -1,3 +1,4 @@
+import type { Measure } from '../../jsonui';
 import { entry, placed, topLeft } from '../utils/place';
 import type { Box, Control, ControlEntry, Face } from '../utils/types';
 
@@ -45,7 +46,8 @@ export interface ContentFace {
    * The viewport ACROSS the scrolling axis, less the track: the content's
    * width when it scrolls down, its height when it scrolls sideways.
    */
-  across: number;
+  across: Measure;
+  fluidHeight?: boolean;
   /** How far the content runs ALONG the scrolling axis. Never less than the viewport. */
   extent: number;
   children: readonly ControlEntry[];
@@ -61,6 +63,7 @@ export interface ContentFace {
 export const scrollContent = (data: ContentFace): Control => ({
   type: 'panel',
   size: data.axis === 'vertical' ? [data.across, data.extent] : [data.extent, data.across],
+  ...data.fluidHeight ? { min_size: [0, '100%'] } : {},
   ...topLeft,
   controls: [...data.children],
 });

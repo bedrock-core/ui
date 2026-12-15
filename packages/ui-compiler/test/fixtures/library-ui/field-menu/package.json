@@ -1,0 +1,15 @@
+{
+  "name": "field-menu",
+  "type": "module",
+  "exports": {
+    ".": "./screen.tsx",
+    "./texts": "./texts/index.ts",
+    "./i18n/*": "./texts/*.ts"
+  },
+  "bedrockCore": {
+    "i18n": {
+      "dir": "./texts",
+      "namespace": "field"
+    }
+  }
+}

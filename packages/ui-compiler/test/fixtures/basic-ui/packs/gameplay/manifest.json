@@ -1,0 +1,33 @@
+{
+  "format_version": 3,
+  "header": {
+    "name": "pack.name",
+    "description": "Opens the resource pack's menu from a behavior-pack script",
+    "uuid": "b1d3deef-d618-46ca-8c37-167c793e197f",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.ts",
+      "uuid": "8628e559-3f70-4bd0-9e03-b4d08cb2f283"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "c686bb79-e98a-4358-867a-f08be46f6bb0",
+      "version": "1.0.0"
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ],
+  "namespace": "basic_ui"
+}

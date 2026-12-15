@@ -1,8 +1,10 @@
 import type { FlexStyle, LayoutNode, MeasureFunc } from '@bedrock-core/flexbox';
 import { CANONICAL_SCREEN, createNode, computeLayout as flexComputeLayout } from '@bedrock-core/flexbox';
 import { isTextElementType, safeLabelText, type TextFont, type TextOverflow, type TextWordBreak } from '../../../components/Text';
+import { PANEL_TYPE } from '../../../components/Panel';
+import { CONTAINER_TYPE } from '../../roots';
 import { MODAL_FORM_BUTTON_SLOT_TYPE } from '../../../components/Form';
-import { LIST_SLOT_TYPE } from '../../../components/List';
+import { FACTORY_LIST_TYPE, LIST_SLOT_TYPE } from '../../../components/List';
 import { SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_VIEWPORT, type ScrollAxis, WIDE_RECT } from '../../../components/Scroll';
 import type { JSX } from '../../../jsx';
 import { ellipsizeText, measureText, wrapText } from '../../../util/textMetrics';
@@ -78,6 +80,7 @@ function collectConcrete(element: JSX.Node): JSX.Element[] {
 
 interface TextMetricsData {
   text: string;
+  variants?: readonly string[];
   font?: TextFont;
   scale?: number;
   wordBreak?: TextWordBreak;
@@ -115,6 +118,7 @@ function extractTextMetrics(props: JSX.Props): TextMetricsData {
     ? resolvedText
     : valueText(props.value);
 
+  const variants: unknown = Reflect.get(metrics, 'variants');
   const font = Reflect.get(metrics, 'font');
   const scale = Reflect.get(metrics, 'fontSize');
   const wordBreak = Reflect.get(metrics, 'wordBreak');
@@ -124,6 +128,7 @@ function extractTextMetrics(props: JSX.Props): TextMetricsData {
 
   return {
     text,
+    variants: Array.isArray(variants) && variants.every((item): item is string => typeof item === 'string') ? variants : undefined,
     font: (font === 'mojangles' || font === 'minecraftTen') ? font : undefined,
     scale: typeof scale === 'number' ? scale : undefined,
     wordBreak: wordBreak === 'break-word' ? wordBreak : undefined,
@@ -210,15 +215,28 @@ function makeTextMeasure(element: JSX.Element): MeasureFunc | undefined {
     return undefined;
   }
 
-  return (availableWidth) => {
-    const measured = measureText({
-      text: processOverflowText(td, availableWidth),
-      font: td.font,
-      fontSize: td.scale,
-    });
+  return availableWidth => measureLabel(td, availableWidth);
+}
 
-    return measured;
-  };
+/** Reserve enough width and height for each locale at the actual layout constraint. */
+function measureLabel(td: TextMetricsData, availableWidth = Infinity): { width: number; height: number } {
+  const size = (text: string): { width: number; height: number } => measureText({
+    text: processOverflowText({ ...td, text }, availableWidth), font: td.font, fontSize: td.scale,
+  });
+
+  if (!td.variants?.length) { return size(td.text); }
+
+  let width = 0;
+  let height = 0;
+
+  for (const text of td.variants) {
+    const measured = size(text);
+
+    width = Math.max(width, measured.width);
+    height = Math.max(height, measured.height);
+  }
+
+  return { width, height };
 }
 
 /**
@@ -301,11 +319,7 @@ function withIntrinsicSize(element: JSX.Element, style: FlexStyle): FlexStyle {
     return style;
   }
 
-  const dims = measureText({
-    text: td.text,
-    font: td.font,
-    fontSize: td.scale,
-  });
+  const dims = measureLabel(td);
 
   const next: FlexStyle = { ...style };
 
@@ -537,14 +551,9 @@ function layoutScrollContent(slot: JSX.Element, axis: ScrollAxis, viewportWidth:
     // extent floors to the viewport (not the canonical 210), then grows with
     // content.
     //
-    // THE COLUMN IS THE WHOLE VIEWPORT UNLESS THE CONTENT SCROLLS. A track
-    // only exists beside content that runs past the viewport, so content that
-    // fits is laid out across the full width and keeps it. Content that does
-    // not is laid out AGAIN, one track narrower — narrowing can only make it
-    // taller, so what overflowed still overflows and the two passes cannot
-    // disagree. A list is laid out narrow as its own rect — what it holds at
-    // show time is not what the build measured — and keeps the wide pass
-    // beside it (below), for the build to bake as the other width.
+    // Reserve room for an inset track when the content overflows or the
+    // row count is known only at presentation. Overlay tracks keep the
+    // full column width. Bounded lists also keep the full pass below.
     const column = (width: number): { root: LayoutNode; extent: number } => {
       const root = createNode({ flexDirection: 'column', width }, roots.map(r => buildNode(r)));
 
@@ -555,8 +564,8 @@ function layoutScrollContent(slot: JSX.Element, axis: ScrollAxis, viewportWidth:
 
     const soleList = roots.length === 1 && roots[0]?.type === LIST_SLOT_TYPE;
     const full = column(viewportWidth);
-    const scrolls = soleList || full.extent > viewportHeight;
-    const laid = scrolls ? column(Math.max(0, viewportWidth - SCROLL_RESERVE)) : full;
+    const scrolls = soleList || roots[0]?.type === FACTORY_LIST_TYPE || full.extent > viewportHeight;
+    const laid = scrolls && slot.props.__overlayScrollbar !== true ? column(Math.max(0, viewportWidth - SCROLL_RESERVE)) : full;
 
     syntheticRoot = laid.root;
     extent = laid.extent;
@@ -752,6 +761,11 @@ export function computeLayout(
     const concreteTree = concreteRoots[0] ?? tree;
 
     const root = buildNode(concreteTree);
+
+    if (concreteTree.type === PANEL_TYPE || concreteTree.type === CONTAINER_TYPE) {
+      root.style.width ??= '100%';
+      root.style.height ??= '100%';
+    }
 
     flexComputeLayout(root, CANONICAL_SCREEN.width, CANONICAL_SCREEN.height, { roundToPixel });
 

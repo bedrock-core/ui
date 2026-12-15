@@ -12,6 +12,7 @@ export interface ScreenAnnouncement {
 
 export interface OpenRequest {
   readonly playerId: string;
+  readonly transition?: { readonly size?: string; readonly enter?: string };
   readonly snapshot: NavigationSnapshot;
 }
 

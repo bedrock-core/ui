@@ -252,6 +252,12 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@bedrock-core/builder@link:../../../builder::locator=%40bedrock-core%2Fui-compiler%40workspace%3Apackages%2Fui-compiler":
+  version: 0.0.0-use.local
+  resolution: "@bedrock-core/builder@link:../../../builder::locator=%40bedrock-core%2Fui-compiler%40workspace%3Apackages%2Fui-compiler"
+  languageName: node
+  linkType: soft
+
 "@bedrock-core/flexbox@workspace:*, @bedrock-core/flexbox@workspace:packages/flexbox":
   version: 0.0.0-use.local
   resolution: "@bedrock-core/flexbox@workspace:packages/flexbox"
@@ -360,6 +366,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bedrock-core/ui-compiler@workspace:packages/ui-compiler"
   dependencies:
+    "@bedrock-core/builder": "link:../../../builder"
     "@bedrock-core/flexbox": "workspace:*"
     "@bedrock-core/i18n": "npm:^0.3.0"
     "@bedrock-core/navigation": "workspace:*"
@@ -370,15 +377,13 @@ __metadata:
     "@minecraft/vanilla-data": "npm:*"
     eslint: "npm:*"
     typescript: "npm:*"
+    typescript-native: "npm:typescript@7.1.0-beta"
     vitest: "npm:*"
   peerDependencies:
-    "@bedrock-core/i18n": ^0.3.0
+    "@bedrock-core/builder": "*"
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
-  peerDependenciesMeta:
-    "@bedrock-core/i18n":
-      optional: true
   languageName: unknown
   linkType: soft
 
@@ -399,14 +404,11 @@ __metadata:
     typescript: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@bedrock-core/i18n": ^0.3.0
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
     vitest: ^4.1.5
   peerDependenciesMeta:
-    "@bedrock-core/i18n":
-      optional: true
     vitest:
       optional: true
   languageName: unknown
@@ -417,6 +419,7 @@ __metadata:
   resolution: "@bedrock-core/ui@workspace:."
   dependencies:
     "@bedrock-core/flexbox": "workspace:*"
+    "@bedrock-core/i18n": "npm:^0.3.0"
     "@bedrock-core/navigation": "workspace:*"
     "@bedrock-core/ore-styled": "workspace:*"
     "@bedrock-core/server-runtime": "npm:^0.3.0"
@@ -443,15 +446,12 @@ __metadata:
     typescript-native: "npm:typescript@7.1.0-beta"
     vitest: "npm:*"
   peerDependencies:
-    "@bedrock-core/i18n": ^0.3.0
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
     eslint: ^10.3.0
     eslint-plugin-react-hooks: 7.1.1
   peerDependenciesMeta:
-    "@bedrock-core/i18n":
-      optional: true
     eslint:
       optional: true
     eslint-plugin-react-hooks:

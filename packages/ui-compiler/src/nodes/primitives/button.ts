@@ -1,8 +1,10 @@
+import type { FlexSize } from '@bedrock-core/flexbox';
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { BUTTON_TYPE, isExitButton, isNamedClientButton, MODAL_FORM_BUTTON_SLOT_TYPE } from '@bedrock-core/ui-runtime/compile';
 import { ContainerScreenError } from '@bedrock-core/ui-runtime/compile';
 import { CONTENT_LAYER, FULL, offsetOf, panelFace, stateFace, topLeft } from '../../faces';
 import { paintState } from '../../faces/utils/hitArea';
+import { pressObservers, type PressSignal } from '../../client-press';
 import type { ButtonMapping, Control, ControlEntry } from '../../jsonui';
 import { shapeOf } from '../index';
 import { boxOf, entryControl, faceId, shareFace, sizeOf, str } from '../utils/shared';
@@ -33,6 +35,9 @@ export interface ButtonFace {
  * among them: a face is a shared definition, and a channel index is not.
  */
 export interface ButtonNode extends NodeBase {
+  collection?: true;
+  /** A native submission or exit may also signal a client animation. */
+  pressEvents?: PressSignal[];
   kind: 'button';
   /** Engine-routed presses use this flag; hosted presses read their native entry. */
   enabled?: false;
@@ -163,7 +168,8 @@ export const lookOf = (node: ButtonNode): FacedNode => (node.hug === true || nod
   : node);
 
 /** The size a button's press definition is drawn at: the rect, or all of a hugging button's press. */
-export const pressSizeOf = (node: ButtonNode): [number, number] | ['100%', '100%'] => (node.hug === true || node.inputFill === true ? FULL : sizeOf(node.rect));
+export const pressSizeOf = (node: ButtonNode): [FlexSize, FlexSize] =>
+  node.hug === true || node.inputFill === true || node.native?.size?.some(value => typeof value === 'string') ? FULL : sizeOf(node.rect);
 
 /** The shared definitions one button look has, fully qualified. */
 export interface ButtonFaces {
@@ -327,7 +333,9 @@ export const buttonDefinition: NodeDefinition<ButtonNode> = {
       ...ctx.decoration,
       // An action the engine performs needs nothing from the host; an
       // undetermined press needs a cell the runtime can hear.
-      ...action === undefined ? { address: ctx.cellOf(element).address } : { action },
+      ...props.__collectionField
+        ? { collection: true as const }
+        : action === undefined ? { address: ctx.cellOf(element).address } : { action },
       ...typeof props.label === 'string' ? { label: props.label, ...props.__labelLocalize === true ? { labelLocalize: true as const } : {} } : {},
       ...props.__hug === true ? { hug: true as const } : {},
       ...typeof props.__hitSlop === 'number' ? { hitSlop: props.__hitSlop } : {},
@@ -342,9 +350,22 @@ export const buttonDefinition: NodeDefinition<ButtonNode> = {
 
   // A press the screen has to report is a socket; a press the engine routes is
   // not, because the client performs it and script hears the result.
-  socket: node => (node.action === undefined ? 'press' : undefined),
+  socket: node => (node.action === undefined && !node.collection ? 'press' : undefined),
 
   face(node, ctx) {
+    if (node.collection) {
+      const faces = shareButtonFaces({ ...node, children: [] }, ctx);
+
+      return panelFace({ ...boxOf(node), children: [
+        { press: {
+          type: 'button', size: FULL, ...topLeft, focus_enabled: true, focus_magnet_enabled: true,
+          default_control: 'default', hover_control: 'hover', pressed_control: 'pressed',
+          controls: [{ [`default@${faces.rest}`]: {} }, { [`hover@${faces.hover}`]: {} }, { [`pressed@${faces.pressed}`]: {} }],
+        } },
+        ...node.children.map(child => raise(ctx.emitNode(child), CONTENT_LAYER)),
+      ] });
+    }
+
     if (node.hug === true) {
       return hugFace(node, ctx);
     }
@@ -377,17 +398,16 @@ export const buttonDefinition: NodeDefinition<ButtonNode> = {
         button_mappings: node.action === 'client' ? [] : mappingsFor(node.action),
       };
 
-      return {
-        [node.name]: {
-          ...native,
-          controls: [
-            { [`default@${faces.rest}`]: {} },
-            { [`hover@${faces.hover}`]: {} },
-            { [`pressed@${faces.pressed}`]: {} },
-            { [`locked@${faces.disabled ?? faces.rest}`]: {} },
-          ].map(entry => paintState(entry, node.hitSlop)),
-        },
-      };
+      native.controls = [
+        { [`default@${faces.rest}`]: {} },
+        { [`hover@${faces.hover}`]: {} },
+        { [`pressed@${faces.pressed}`]: {} },
+        { [`locked@${faces.disabled ?? faces.rest}`]: {} },
+      ].map(entry => paintState(entry, node.hitSlop));
+
+      if (node.pressEvents) { native.controls.push(...pressObservers(node.pressEvents)); }
+
+      return { [node.name]: native };
     }
 
     // At rest: the resting face at the button's place, a SHARED definition

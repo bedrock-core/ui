@@ -1,6 +1,6 @@
 import { DynamicText } from '../__fixtures__/DynamicText';
 import { Button, Container, Panel, Scroll, Slot, Text } from '@bedrock-core/ui-runtime';
-import { SCROLL_RESERVE } from '@bedrock-core/ui-runtime/compile';
+import { SCROLL_GUTTER } from '@bedrock-core/ui-runtime/compile';
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { describe, expect, it } from 'vitest';
 import { definition, find } from '../__fixtures__/helpers';
@@ -46,12 +46,12 @@ describe('a scroll region', () => {
     const rows: Control[] = (content.controls ?? []).map(entry => Object.values(entry)[0]);
 
     expect(name).toBe('scroll_1@core_ui_shapes.scroll');
-    expect(panel.size).toEqual([320, 60]);
+    expect(panel.size).toEqual(['100%', 60]);
     expect(panel.$scrolling_content).toBe('core_ui_list.scroll_1_content');
 
     // The content is as tall as its last row reaches, well past the viewport,
     // The viewport less what scrolling content gives up beside its track.
-    expect(content.size?.[0]).toBe(320 - SCROLL_RESERVE);
+    expect(content.size?.[0]).toBe(`100% - ${SCROLL_GUTTER}px`);
     expect(content.size?.[1]).toBeGreaterThan(60);
     expect(rows).toHaveLength(12);
 

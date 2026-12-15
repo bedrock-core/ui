@@ -1,4 +1,5 @@
 export { useState } from './useState';
+export { useClientState, type ClientColor, type ClientSetter, type ClientStateValue } from './useClientState';
 export { useEffect } from './useEffect';
 export { useRef } from './useRef';
 export { useObservable } from './useObservable';

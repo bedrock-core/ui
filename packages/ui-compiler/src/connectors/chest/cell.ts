@@ -87,8 +87,11 @@ export const placed = (face: ControlEntry): Control => {
 
   return {
     size: control.size,
+    ...control.min_size === undefined ? {} : { min_size: control.min_size },
+    ...control.max_size === undefined ? {} : { max_size: control.max_size },
     offset: control.offset,
-    ...topLeft,
+    anchor_from: control.anchor_from ?? topLeft.anchor_from,
+    anchor_to: control.anchor_to ?? topLeft.anchor_to,
     ...control.layer === undefined ? {} : { layer: control.layer },
     ...control.visible === false ? { visible: false } : {},
   };

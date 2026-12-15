@@ -37,7 +37,10 @@ declare module '@bedrock-core/server-runtime' {
 
 function isRequest(value: unknown): value is OpenRequest {
   return typeof value === 'object' && value !== null && 'playerId' in value && typeof value.playerId === 'string'
-    && 'snapshot' in value && isNavigationSnapshot(value.snapshot) && value.snapshot.current !== undefined;
+    && 'snapshot' in value && isNavigationSnapshot(value.snapshot) && value.snapshot.current !== undefined
+    && (!('transition' in value) || (typeof value.transition === 'object' && value.transition !== null
+      && (!('enter' in value.transition) || typeof value.transition.enter === 'string')
+      && (!('size' in value.transition) || typeof value.transition.size === 'string')));
 }
 
 let navigatorOwner: object | undefined;
@@ -136,7 +139,7 @@ class RealmNavigation implements ServerNavigation {
     const reference = this.screens.reference(screen.key);
 
     if (reference !== undefined) {
-      void presentReference(candidate => this.screens.reference(candidate), screen.key, player).then((ended) => {
+      void presentReference(candidate => this.screens.reference(candidate), screen.key, player, options.transition).then((ended) => {
         if (ended === 'back') { back(player); } else if (ended === 'done') { closeUi(player); }
       });
 
@@ -148,7 +151,7 @@ class RealmNavigation implements ServerNavigation {
     if (this._core.registry.get(screen.owner) === undefined) { return false; }
 
     const snapshot = navigationSnapshot(player);
-    const request: OpenRequest = { playerId: player.id, snapshot: {
+    const request: OpenRequest = { playerId: player.id, ...options.transition && { transition: options.transition }, snapshot: {
       history: snapshot.history,
       current: { key: screen.key, ...options.params === undefined ? {} : { params: options.params }, ...options.checkpoint },
     } };
@@ -211,7 +214,8 @@ class RealmNavigation implements ServerNavigation {
     };
 
     try {
-      const accepted = await navigateAsync(key, player, { ...params === undefined ? {} : { params }, checkpoint, replace: true });
+      const accepted = await navigateAsync(key, player, { ...params === undefined ? {} : { params }, checkpoint, replace: true,
+        ...request.transition && { transition: request.transition } });
 
       if (accepted === false) {
         rollback();
@@ -241,7 +245,7 @@ export function navigation(core: Runtime): ServerNavigation {
 
 /**
  * Declare @bedrock-core navigation alongside the addon's other owned services.
- * Adds server side navigation, allows screens like catalog to access information about multiple addons
+ * Provides server-side navigation and screen discovery across addons.
  */
 export function registerNavigation(): Declaration<ServerNavigation> {
   return {

@@ -16,6 +16,8 @@ import { stateAt, stateIdentity, type Model } from './state';
 import type { TopTabNavigationOptions } from './tabs';
 import { copyData } from './definitions';
 import { navigatorLayout } from './factory';
+import { clientChangeValues, isExitButton } from '@bedrock-core/ui-runtime/compile';
+import type { ReadingPlan } from './plan';
 
 const PLAYER_REQUIRED = Symbol.for('@bedrock-core/ui-runtime/player-required');
 
@@ -243,9 +245,10 @@ export function bodyElement(controller: Controller, body: Body): JSX.Element {
   return { ...panel, props: { ...panel.props, __navigationBody: body.id } };
 }
 
-function visualInput(press: Press, target: number, group: string): JSX.Element {
+function visualInput(press: Press, target: number, group: string, authored = false): JSX.Element {
   const props = press.element.props;
   const backgrounds = resolveStateBackgrounds(props);
+  const layout = authored && typeof props.__layout === 'object' && props.__layout !== null ? props.__layout : {};
   const face = (background: string): JSX.Element => Panel({ width: '100%', height: '100%', background });
   const normal = face(backgrounds.background); const hover = face(backgrounds.backgroundHover); const locked = face(backgrounds.backgroundLocked);
 
@@ -254,7 +257,8 @@ function visualInput(press: Press, target: number, group: string): JSX.Element {
     Swap.Look({ state: 'onHover', children: hover }), Swap.Look({ state: 'offHover', children: hover }),
     Swap.Look({ state: 'onLocked', children: locked }), Swap.Look({ state: 'offLocked', children: locked }),
     Swap.Look({ state: 'onLockedHover', children: locked }), Swap.Look({ state: 'offLockedHover', children: locked }),
-  ], width: '100%', height: '100%', group, index: target, exclusive: true }));
+  ], ...authored ? { ...layout, hug: props.__hug === true, caption: props.children } : { width: '100%', height: '100%' },
+  group, index: target, exclusive: true }));
 }
 
 /** Swap draws backgrounds through its looks; these Button-only props are not a second face. */
@@ -266,6 +270,15 @@ function swapProps(props: Record<string, unknown>): Record<string, unknown> {
 
 function inputMetadata(press: Press, input: JSX.Element): JSX.Element {
   return { ...input, props: { ...input.props, testRole: press.element.props.testRole ?? 'button', __testCaption: press.element.props.children } };
+}
+
+/** Keep one animation input for a link even when navigation splits its hit area by context. */
+function namedInput(press: Press, input: JSX.Element): JSX.Element {
+  const { __animationId, __transition } = press.element.props;
+
+  return __animationId === undefined && __transition === undefined
+    ? input
+    : { ...input, props: { ...input.props, __animationId, __transition, __animationInputs: true } };
 }
 
 function mountBody(controller: Controller, plan: NativePlan, tree: BodyTree, states: readonly (NavigationState | undefined)[], group: string): JSX.Element {
@@ -329,6 +342,12 @@ function mountBody(controller: Controller, plan: NativePlan, tree: BodyTree, sta
 
       return { index, state, target, local };
     }));
+
+    if (press.link?.clientRoute !== undefined && (candidates.some(candidate => candidate.target === undefined)
+      || active.some(index => !nativeContexts.has(index)))) {
+      throw new Error(`Route "${press.link.clientRoute}" from "${tree.body.name}" cannot stay in this form. Check the route, client navigation budget and server-only screens, or use an explicit navigation action.`);
+    }
+
     const contextual = (index: number, children: JSX.Element): JSX.Element => SelectionPanel({ ...full, group, index, children });
     const destinations = new Map<number, typeof candidates>();
 
@@ -351,7 +370,7 @@ function mountBody(controller: Controller, plan: NativePlan, tree: BodyTree, sta
           ? press.link?.action.type === 'GO_BACK' || plan.entryEdges?.[press.id] === undefined
           : plan.edges[edgeKey(index, press.id)] === undefined)
       : potential;
-    const serverInputs = serverContexts.map(index => contextual(index,
+    const serverInputs = (press.link?.clientRoute === undefined ? serverContexts : []).map(index => contextual(index,
       inputMetadata(press, Button({ ...props, width: '100%', height: '100%', onPress: playerRequired((event) => {
         const state = states[index];
 
@@ -366,8 +385,8 @@ function mountBody(controller: Controller, plan: NativePlan, tree: BodyTree, sta
       activeIndexes: potential.filter(index => candidates.some(candidate => candidate.index === index && candidate.local) === local), children,
     });
     const inputs = localInputs.length === 0 ? serverInputs : [...localInputs, family(false, serverInputs)];
-    const frame = Swap({ ...layout, ...swapProps(props), passive: true, hug: props.__hug === true, caption, inputs,
-      children: [Swap.Look({ state: 'on' }), Swap.Look({ state: 'off' })] });
+    const frame = namedInput(press, Swap({ ...layout, ...swapProps(props), passive: true, hug: props.__hug === true, caption, inputs,
+      children: [Swap.Look({ state: 'on' }), Swap.Look({ state: 'off' })] }));
 
     const backScope = props.__navigationBackScope;
 
@@ -387,7 +406,89 @@ function mountBody(controller: Controller, plan: NativePlan, tree: BodyTree, sta
     children: mapTree(tree.element, replace, node => pressByElement.has(node)) });
 }
 
-export function composeNavigation(controller: Controller, children: readonly JSX.Element[], bodies: readonly Body[], key: string, supplied?: NativePlan): JSX.Element {
+function readingPages(controller: Controller, trees: readonly BodyTree[], key: string, initial: number): JSX.Element | undefined {
+  const { model } = controller;
+
+  if (controller.options.clientNavigation?.history !== 'recent' || model.definition.type !== 'stack'
+    || model.children.size || initial < 0 || trees.length !== model.routes.length
+    || model.routes.some(route => route.config.if || route.group?.if || route.config.getId || route.config.listeners)
+    || trees.some(({ body }) => body.params !== undefined || controller.serverOnly(model, body.name)
+      || controller.optionsFor(scopeOf(controller, body)).headerShown !== false)) { return; }
+
+  const pages = new Map(trees.map(({ body }, i) => [body.name, i]));
+  const mark = (node: JSX.Element, kind: string, fields: Record<string, unknown> = {}): JSX.Element =>
+    ({ ...node, props: { ...node.props, __readingKind: kind, __readingKey: key, ...fields } });
+  let serial = 0;
+  const frames: JSX.Element[] = [];
+
+  for (const [page, tree] of trees.entries()) {
+    const inputs = new Map<JSX.Element, JSX.Element>();
+
+    for (const press of tree.presses) {
+      if (isExitButton(press.element)) { continue; }
+
+      const link = press.link;
+
+      if (!link || link.server || link.scope !== controller.model.key || link.action.source || link.action.target) { return; }
+
+      const action = link.action;
+      const destination = action.type === 'RESET' && action.payload.routes.length === 1
+        ? action.payload.routes[0]
+        : action.type === 'REPLACE' || action.type === 'NAVIGATE' ? action.payload : undefined;
+      const target = destination && pages.get(destination.name);
+
+      if (action.type !== 'GO_BACK' && (target === undefined || destination?.params !== undefined)) { return; }
+
+      const index = ++serial;
+      const fields = { __readingPage: page, __readingTarget: target, __readingAction: action.type, __readingIndex: index };
+      const toggle = mark(visualInput(press, index, 'reading', true), 'input', fields);
+
+      if (action.type !== 'GO_BACK') { inputs.set(press.element, namedInput(press, toggle)); continue; }
+
+      const { onPress, __layout } = press.element.props;
+
+      if (typeof onPress !== 'function') { return; }
+
+      const layout = typeof __layout === 'object' && __layout !== null ? __layout : {};
+      const fill = (node: JSX.Element): JSX.Element => ({ ...node, props: { ...node.props, __layout: full } });
+
+      if (press.element.props.__navigationBackScope !== undefined && controller.options.rootBackBehavior === 'close') {
+        inputs.set(press.element, namedInput(press, Panel({ ...layout, children: mark(Panel({ ...full, children: fill(toggle) }), 'localBack') })));
+        continue;
+      }
+
+      const close = controller.options.rootBackBehavior === 'close'
+        ? tree.presses.find(candidate => isExitButton(candidate.element))?.element.props.onPress
+        : undefined;
+      const rootBack = typeof close === 'function'
+        ? close
+        : playerRequired(event =>
+            controller.action(stateForBody(model, tree.body), e => Reflect.apply(onPress, undefined, [e]), event));
+      const { __animationId: _id, __transition: _transition, ...serverProps } = press.element.props;
+      const server = { ...press.element, props: { ...serverProps, onPress: rootBack } };
+
+      inputs.set(press.element, namedInput(press, Panel({ ...layout, children: [
+        mark(Panel({ ...full, children: fill(server) }), 'rootBack'),
+        mark(Panel({ ...full, children: fill(toggle) }), 'localBack'),
+      ] })));
+    }
+
+    const body = mapTree(tree.element, (node, children) => inputs.get(node) ?? { ...node, props: { ...node.props, children } },
+      node => inputs.has(node));
+
+    frames.push(mark(body, 'page', { __readingPage: page }));
+  }
+
+  controller.commit();
+  const plan: ReadingPlan = { v: 4, bodies: trees.map(tree => tree.body), initial };
+
+  const route = clientChangeValues(controller.callbacks.onRouteChange, [...pages.keys()]);
+
+  return withCompileData(mark(Panel({ width: '100%', height: '100%', children: frames }), 'root',
+    { __readingInitial: initial, ...(route && { __clientRoute: route }) }), key, plan);
+}
+
+export function composeNavigation(controller: Controller, children: readonly JSX.Element[], bodies: readonly Body[], key: string, supplied?: NativePlan | ReadingPlan): JSX.Element {
   const trees = readBodyTrees(children, bodies);
   const active = activeScope(controller.model, controller.state);
 
@@ -399,7 +500,15 @@ export function composeNavigation(controller: Controller, children: readonly JSX
     controller.reconcile(stateForBody(controller.model, available));
   }
 
-  const plan = supplied ?? preparePlan(controller, trees, bodies);
+  if (controller.options.clientNavigation?.lazyPages && supplied?.v !== 3) {
+    const frame = readingPages(controller, trees, key, supplied?.initial ?? trees.findIndex(tree => tree.body.name === active.name));
+
+    if (frame !== undefined) { return frame; }
+
+    if (supplied !== undefined) { throw new Error('The reading routes differ from the compiled screen.'); }
+  }
+
+  const plan = supplied?.v === 3 ? supplied : preparePlan(controller, trees, bodies);
   const missing = plan.bodies.filter(body => !trees.some(tree => tree.body.id === body.id));
 
   if (missing.length > 0) {
@@ -419,11 +528,18 @@ export function composeNavigation(controller: Controller, children: readonly JSX
     children: [Swap.Look({ state: 'on' }), Swap.Look({ state: 'off' })],
   }));
 
-  return withCompileData(Panel({ width: '100%', height: '100%', liveVisible: plan.bodies.length === 0,
-    children: [...owners, ...trees.map(tree => mountBody(controller, plan, tree, states, group))] }), key, plan);
+  const route = clientChangeValues(controller.callbacks.onRouteChange, trees.map(tree => tree.body.name));
+  const mounted = trees.map((tree, i) => {
+    const body = mountBody(controller, plan, tree, states, group);
+
+    return route ? { ...body, props: { ...body.props, __clientRoutePage: i } } : body;
+  });
+  const root = Panel({ width: '100%', height: '100%', liveVisible: plan.bodies.length === 0, children: [...owners, ...mounted] });
+
+  return withCompileData(route ? { ...root, props: { ...root.props, __clientRoute: route } } : root, key, plan);
 }
 
-export function RootContent({ controller, bodies, dataKey, plan }: { controller: Controller; bodies: readonly Body[]; dataKey: string; plan?: NativePlan }): JSX.Element {
+export function RootContent({ controller, bodies, dataKey, plan }: { controller: Controller; bodies: readonly Body[]; dataKey: string; plan?: NativePlan | ReadingPlan }): JSX.Element {
   return (
     <NavigationContext value={{ controller }}>
       <TreeBoundary transform={children => composeNavigation(controller, children, bodies, dataKey, plan)}>

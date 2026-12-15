@@ -172,7 +172,7 @@ export class ActionFormData {
   /** What every `button()` was called with, in order — the entries a compiled screen wrote, values and all. */
   buttons: (string | RawMessage)[] = [];
 
-  /** The icon path of every `button()`, in order. A compiled screen sets none. */
+  /** The icon path of every `button()`, in order. */
   icons: (string | undefined)[] = [];
 
   constructor() {

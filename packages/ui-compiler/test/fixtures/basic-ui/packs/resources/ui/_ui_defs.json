@@ -1,0 +1,4 @@
+{
+  // Preserve the hand-written screen definition.
+  "ui_defs": ["ui/shared.json"]
+}

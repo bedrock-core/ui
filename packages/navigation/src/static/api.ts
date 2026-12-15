@@ -2,7 +2,7 @@ import {
   Button, useContext, useEffect, type ButtonProps, type JSX, type PressEvent,
 } from '@bedrock-core/ui-runtime';
 import type {
-  NavigationAction, NavigationDestination, NavigationPressEvent, NavigationProp, NavigationState,
+  NavigationAction, NavigationDestination, NavigationPressEvent, NavigationProp, NavigationState, RouteName,
 } from './common';
 import type {
   ParamsIn, RegisteredNavigation, RegisteredRoute, RegisteredScreenName, RootParams,
@@ -126,21 +126,54 @@ export function usePreventRemove(preventRemove: boolean, callback: (event: { rea
   useEffect(() => context.controller.prevent(page, preventRemove ? (action): void => callback({ data: { action } }) : undefined), [context.controller, page.body, preventRemove, callback]);
 }
 
-export type LinkDestination<Scope extends RegisteredScreenName | undefined = undefined> = (
+export type ClientRouteDestination<Scope extends RegisteredScreenName | undefined = undefined> = {
+  [Name in RouteName<ParamsIn<Scope>>]: {
+    readonly route: Name;
+    readonly in?: Scope;
+    readonly replace?: boolean;
+    readonly action?: never;
+    readonly screen?: never;
+    readonly navigation?: never;
+    readonly onPress?: never;
+    readonly to?: never;
+    readonly back?: never;
+  } & (undefined extends ParamsIn<Scope>[Name] ? { readonly params?: ParamsIn<Scope>[Name] } : { readonly params: ParamsIn<Scope>[Name] });
+}[RouteName<ParamsIn<Scope>>];
+
+type ActionDestination<Scope extends RegisteredScreenName | undefined> = (
   NavigationDestination<ParamsIn<Scope>> extends infer Destination
     ? Destination extends { readonly name: infer Name; readonly params?: unknown }
       ? Omit<Destination, 'name'> & { readonly screen: Name; readonly in?: Scope; readonly action?: NavigationAction }
       : never : never
 ) | { readonly action: NavigationAction; readonly screen?: never; readonly params?: never; readonly in?: never };
 export interface LinkBehavior { readonly navigation?: 'auto' | 'server' }
-export type LinkProps<Scope extends RegisteredScreenName | undefined = undefined> = { readonly in?: Scope } & LinkDestination<Scope>
+export type LinkDestination<Scope extends RegisteredScreenName | undefined = undefined>
+  = ({ readonly in?: Scope; readonly route?: never } & ActionDestination<Scope> & LinkBehavior)
+    | ClientRouteDestination<Scope>;
+
+type ActionLinkProps<Scope extends RegisteredScreenName | undefined> = { readonly in?: Scope; readonly route?: never; readonly to?: never; readonly back?: never } & ActionDestination<Scope>
   & LinkBehavior & Omit<ButtonProps, 'onPress'> & {
+    /** Show this Back control only while its stack has a return destination. */
+    readonly whenCanGoBack?: boolean;
     readonly onPress?: (event: NavigationPressEvent & { readonly defaultPrevented: boolean; preventDefault(): void }) => void;
   };
 
-function describedHandler(context: NavigationScope, destination: { readonly in?: unknown; readonly action?: unknown; readonly screen?: unknown; readonly params?: unknown; readonly navigation?: unknown }, interceptor?: LinkProps['onPress']): (event: PressEvent) => void {
+type NavigatorLinkProps<Scope extends RegisteredScreenName | undefined> = ActionLinkProps<Scope>
+  | (ClientRouteDestination<Scope> & Omit<ButtonProps, 'onPress'>);
+
+export type LinkProps<Scope extends RegisteredScreenName | undefined = undefined> = NavigatorLinkProps<Scope> | DestinationLinkProps;
+
+function describedHandler(context: NavigationScope, destination: { readonly in?: unknown; readonly action?: unknown; readonly screen?: unknown; readonly route?: unknown; readonly replace?: boolean; readonly params?: unknown; readonly navigation?: unknown }, interceptor?: ActionLinkProps<undefined>['onPress']): (event: PressEvent) => void {
   const scope = typeof destination.in === 'string' ? findContainingModel(context, destination.in).key : context.controller.model.key;
-  const action = destination.action !== undefined ? readAction(destination.action) : destinationAction('NAVIGATE', [destination.screen, plainParams(destination.params)]);
+  const clientRoute = typeof destination.route === 'string' ? destination.route : undefined;
+
+  if (clientRoute !== undefined && (interceptor || destination.navigation === 'server' || destination.action || destination.screen)) {
+    throw new Error('A route link requires a client transition. Use an explicit navigation action for a server callback.');
+  }
+
+  const action = destination.action !== undefined
+    ? readAction(destination.action)
+    : destinationAction(destination.replace ? 'REPLACE' : 'NAVIGATE', [clientRoute ?? destination.screen, plainParams(destination.params)]);
 
   const execute = (event: PressEvent): void => {
     let prevented = false;
@@ -150,7 +183,7 @@ function describedHandler(context: NavigationScope, destination: { readonly in?:
     if (!prevented) { context.controller.dispatch(action, scope); }
   };
 
-  const description: LinkAction = { action, scope, server: interceptor !== undefined || destination.navigation === 'server' };
+  const description: LinkAction = { action, scope, clientRoute, server: interceptor !== undefined || destination.navigation === 'server' };
 
   Object.defineProperty(execute, LINK_ACTION, { value: description });
 
@@ -161,25 +194,37 @@ function isDestinationParams(value: unknown): value is NonNullable<DestinationLi
   return value !== null && typeof value === 'object';
 }
 
-export function Link<const Scope extends RegisteredScreenName | undefined = undefined>(props: LinkProps<Scope>): JSX.Element;
+export function Link<const Scope extends RegisteredScreenName | undefined = undefined>(props: NavigatorLinkProps<Scope>): JSX.Element;
 export function Link(props: DestinationLinkProps): JSX.Element;
 
 export function Link(props: Omit<ButtonProps, 'onPress'> & {
   readonly to?: DestinationLinkProps['to']; readonly back?: boolean; readonly replace?: boolean;
-  readonly screen?: unknown; readonly action?: unknown; readonly params?: unknown; readonly in?: unknown;
-  readonly navigation?: 'auto' | 'server'; readonly onPress?: LinkProps['onPress'];
+  readonly screen?: unknown; readonly route?: string; readonly action?: unknown; readonly params?: unknown; readonly in?: unknown;
+  readonly navigation?: 'auto' | 'server'; readonly onPress?: ActionLinkProps<undefined>['onPress']; readonly whenCanGoBack?: boolean;
 }): JSX.Element {
-  if ('to' in props || 'back' in props) { return DestinationLink({ ...props, params: isDestinationParams(props.params) ? props.params : undefined }); }
+  if (props.to !== undefined || props.back === true || (props.route === undefined && ('to' in props || 'back' in props))) {
+    const { route, ...destination } = props;
+
+    if (route !== undefined) { throw new Error('Choose one Link destination: route, to, or back.'); }
+
+    return DestinationLink({ ...destination, params: isDestinationParams(props.params) ? props.params : undefined });
+  }
 
   // eslint-disable-next-line core-hooks/rules-of-hooks -- A compiled link keeps its destination/resident overload for the mounted control; destination constructors also work without a fiber.
   const context = useCurrentScope();
-  const { screen, action, params, in: targetScope, navigation, onPress, ...rest } = props;
+  const { screen, route, replace, action, params, in: targetScope, navigation, onPress, whenCanGoBack, ...rest } = props;
 
-  return Button({ ...rest, onPress: describedHandler(context, { screen, action, params, in: targetScope, navigation }, onPress) });
+  const button = Button({ ...rest, onPress: describedHandler(context, { screen, route, replace, action, params, in: targetScope, navigation }, onPress) });
+
+  if (!whenCanGoBack) { return button; }
+
+  const scope = typeof targetScope === 'string' ? findContainingModel(context, targetScope).key : context.controller.model.key;
+
+  return { ...button, props: { ...button.props, __navigationBackScope: scope } };
 }
 
 export function useLinkProps<const Scope extends RegisteredScreenName | undefined = undefined>(
-  destination: { readonly in?: Scope } & LinkDestination<Scope> & LinkBehavior,
+  destination: LinkDestination<Scope>,
 ): { readonly onPress: (event: NavigationPressEvent) => void } {
   return { onPress: describedHandler(useCurrentScope(), destination) };
 }

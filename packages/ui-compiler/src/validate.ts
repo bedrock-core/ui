@@ -34,9 +34,12 @@ const isLocal = (binding: Binding, control: Control): boolean => {
 
   if (binding.source_control_name !== undefined) { return true; }
 
-  const properties = binding.source_property_name?.match(/#[A-Za-z0-9_]+/g) ?? [];
+  const bag = control.property_bag ?? {};
+  const properties = binding.source_property_name?.match(/'#[A-Za-z0-9_]+'|#[A-Za-z0-9_]+/g) ?? [];
 
-  return properties.length > 0 && properties.every(property => Object.hasOwn(control.property_bag ?? {}, property));
+  return properties.length > 0 && properties.every(property => property.startsWith('\'')
+    ? Object.hasOwn(bag, property.slice(1, -1) + '0')
+    : Object.hasOwn(bag, property));
 };
 
 /** Every control name in a document, at any depth: what a `source_control_name` may name. */

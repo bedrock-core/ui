@@ -18,7 +18,11 @@ export { buildContainerTree, buildScreenOnce, buildScreenTree } from './hosts/ch
 // What is live, found by rendering rather than by being told. Build-only: the
 // runtime is handed the answer.
 export { probeLiveness } from './core/ir/probe';
+export type { ClientChoice, ClientState, ClientValueState } from './hooks/useClientState';
+export { clientChangeValues } from './hooks/useClientState';
 export type { Probe, ShapeChange } from './core/ir/probe';
+export type { ValueObservation, ValueOrigin, ValueSource } from './core/ir/valueSources';
+export { valueInputs as __valueInputs } from './core/ir/valueInputs';
 
 export { allocate } from './hosts/chest/allocate';
 export { CONTAINER_TEXT_LIMIT, TEXT_NAME_PREFIX, TEXT_EMPTY_VALUE, boundedText } from './hosts/chest/text';
@@ -41,6 +45,7 @@ export { bakedWalk, lookIndexOf, shapeOf, variantsAt, walkWithOwners } from './c
 export { hasMechanism } from './core/ir/claims';
 export type { VariantTable } from './core/ir/probe';
 export type { CompiledSnapshot } from './core/render/screens';
+export { registerBuildScreenKey } from './core/render/screens';
 export {
   COLLECTION as FORM_COLLECTION, COMPILED_HEADER as FORM_COMPILED_HEADER, compiledPrefix, DETAILS_BINDING as FORM_DETAILS_BINDING,
   COUNT_PREFIX as FORM_COUNT_PREFIX, ENCODING_MAX, ENCODING_MIN, FLAG_OFF as FORM_FLAG_OFF,
@@ -68,6 +73,7 @@ export { CONTAINER_TYPE, containerHandlers, containerHost, containerRoot } from 
 export type { ContainerHost } from './components/Container';
 export { declaredStatic, SCREEN_TYPE } from './components/Screen';
 export { hostFor, rootOf } from './hosts';
+export { transitionRoutes, transitionTag, transitionTitle, type TransitionRoutes } from './components/transition';
 export { IMAGE_TYPE, liveTexture } from './components/Image';
 export { EMBED_SLOT_TYPE, embedMarker, embedPlacementOf, embedSlotIndex, entryBaseOf, isEmbedRoot, isEmbedSlot } from './components/Embed';
 export {
@@ -77,10 +83,11 @@ export type { GroupOptionDefaults, OptionData } from './components/Form/optionPa
 export type { EmbedPlacement } from './components/Embed';
 export { PANEL_TYPE } from './components/Panel';
 export { animationEasingFamilies, isAnimationTrack, type AnimationEndpoint, type AnimationStep } from './components/animation';
-export { SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_TRACK_WIDTH, SCROLL_VIEWPORT, WIDE_RECT } from './components/Scroll';
+export { SCROLL_GUTTER, SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_TRACK_WIDTH, SCROLL_VIEWPORT, WIDE_RECT } from './components/Scroll';
 export { SWAP_LOOK_SLOT_TYPE, SWAP_SLOT_TYPE } from './components/Swap';
 export type { SwapState } from './components/Swap';
-export { LIST_SLOT_TYPE, listCapacity, listCount } from './components/List';
+export { FACTORY_LIST_TYPE, LIST_SLOT_TYPE, listCapacity, listCount } from './components/List';
+export { factoryList, formLists } from './hosts/form/lists';
 export { isForeignSlot, SLOT_CELL, SLOT_TYPE, slotInteractive, slotRole, slotSource } from './components/Slot';
 export type { SlotSource } from './components/Slot';
 export { SLOT_GRID_TYPE, slotGridConfig } from './components/SlotGrid';
@@ -104,4 +111,4 @@ export type { BuildLocales, ComposedRecord } from './core/render/buildPass';
 export { EMPTY_PIECE, parseTrans, splitTrans, TransError } from './util/trans';
 export type { TransLayout, TransPiece } from './util/trans';
 
-export { hasTextChannel, textChannelsAt, textValues } from './core/ir/text';
+export { hasTextChannel, textChannelsAt, textValues, valueChannelsAt } from './core/ir/text';

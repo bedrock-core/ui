@@ -14,7 +14,8 @@ import {
   BACKDROP_DEFINITION, type FaceDocument, faceOf, facesNamespaceOf,
 } from './face';
 import { fill } from './fill';
-import { compileClientBehavior, hasClientBehavior } from './client-actions';
+import { hasClientBehavior, prepareClientBehavior } from './client-actions';
+import { prepareClientValues } from './client-values';
 import type { IrNode } from './nodes/utils/types';
 import { CHEST_EMIT, CHEST_HOST, type ChestHost, chestRouter, type ChestRouting, VIRTUAL_COLLECTION } from './hosts/chest';
 import type { Allocation } from './ir';
@@ -25,6 +26,7 @@ import { checkTrans } from './trans';
 import { carriedPositions, drawnPerLook } from './looks';
 import { TestMetadataCollector, type ScreenTestMetadata } from './testing';
 import { liveTextWidthHints } from './diagnostics';
+import { compareValue } from './builder/valueDependencies';
 
 /** Container-screen identity and optional test metadata for build integrations. */
 export interface ScreenSpec {
@@ -102,20 +104,16 @@ const checkSpec = (spec: ScreenSpec): void => {
   }
 };
 
-/**
- * What the build found moving, said in the author's terms.
- *
- * A compiled screen is baked, so a string that changes at runtime is not a
- * detail to warn about — it is a screen that will be wrong and will not say
- * so. The probe renders the component with each state slot perturbed, so
- * anything reported here really did change between two renders; the fix is
- * always the same, and the observed strings show what to size it for.
- */
+/** Reject dependencies the selected host cannot carry. */
 export const checkLiveness = (
   probe: Probe,
   name: string,
-  options: { carriedVisible?: boolean; carriedLooks?: ReadonlySet<number>; tree?: JSX.Element } = {},
+  options: { form?: boolean; carriedLooks?: ReadonlySet<number>; tree?: JSX.Element } = {},
 ): void => {
+  if (probe.values && typeof process !== 'undefined' && process.env.BEDROCK_CORE_UI_ANALYZE === '1') {
+    console.warn('[ui:values] ' + JSON.stringify({ screen: name, values: probe.values.map(compareValue) }));
+  }
+
   if (probe.shape !== undefined) {
     throw new ContainerScreenError(
       `"${name}" renders a different screen when its state changes.\n`
@@ -127,9 +125,21 @@ export const checkLiveness = (
     );
   }
 
+  const mixed = probe.values?.find(value => value.origins.includes('client') && value.origins.includes('runtime'));
+
+  if (mixed) {
+    throw new ContainerScreenError(
+      `"${name}" mixes client and script state in ${mixed.property} at ${mixed.site}. Use separate controls for the two values.`,
+    );
+  }
+
+  if (!options.form && probe.textures?.length) {
+    throw new ContainerScreenError(`"${name}" needs a runtime texture. Chest screens have no texture carrier. Use a fixed texture or a form.`);
+  }
+
   // A live visible is a carrier on a host that has one and an error on a host
   // that does not: the chest would bake the build's value and hide nothing.
-  if (options.carriedVisible !== true && probe.liveVisibles.length > 0) {
+  if (!options.form && probe.liveVisibles.length > 0) {
     throw new ContainerScreenError(
       `"${name}" changes ${probe.liveVisibles.length} element(s)' \`visible\` with state, and this host has no carrier for it.\n`
       + '  A chest screen bakes `visible`, so the build\'s value would show forever.\n'
@@ -137,7 +147,7 @@ export const checkLiveness = (
     );
   }
 
-  if (probe.props.some(prop => prop.prop === '__clientAction')) {
+  if (probe.props.some(prop => prop.prop === '__clientAction' || prop.prop === '__clientState')) {
     throw new ContainerScreenError(`"${name}" changes its client press action with script state. Declare the client action at compile time.`);
   }
 
@@ -235,6 +245,7 @@ export function compileScreen(
   Screen: FunctionComponent,
   spec: ScreenSpec,
   host: ChestHost = CHEST_HOST,
+  initialTree?: JSX.Element,
 ): CompiledScreen {
   checkSpec(spec);
 
@@ -244,7 +255,7 @@ export function compileScreen(
   // Before anything is baked: does this screen actually hold still? Everything
   // downstream assumes it does.
   const probe = probeLiveness(() => buildScreenOnce(Screen));
-  const tree = buildContainerTree(Screen);
+  const tree = initialTree ?? buildContainerTree(Screen);
 
   textChannelsAt(tree, probe.texts);
   // A button's look rides the size of the stack in its own slot, so a button's
@@ -286,8 +297,10 @@ export function compileScreen(
     faces: facesNamespaceOf(addon),
     collection: screenHost.kind === 'virtual' ? VIRTUAL_COLLECTION : host.collection,
   });
-  const face = faceOf(ir);
-  const document = fill(face, CHEST_EMIT, '', document => compileClientBehavior(tree, clientNodes, document, spec.readTextureMetadata));
+  const values = prepareClientValues(namespace, clientNodes, ir.root);
+  const decorate = prepareClientBehavior(tree, clientNodes, ir, values, spec.readTextureMetadata);
+  const face = faceOf(ir, values);
+  const document = fill(face, CHEST_EMIT, '', decorate);
   const drawn = allocation.slots.length;
   const counts: Allocation = {
     sentinels: allocation.sentinels.length,

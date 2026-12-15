@@ -37,6 +37,7 @@ import { MODAL_DROPDOWN_SLOT_TYPE, MODAL_INLINE_SELECT_SLOT_TYPE, MODAL_INPUT_SL
 
 /** A cell that needs an entry of its own: it reports a press, or carries a value, or both. */
 export interface EntryEntry {
+  readonly texture?: string;
   readonly element: JSX.Element;
   /** Index in `form_buttons`, and the `response.selection` a press comes back as. */
   readonly entry: number;

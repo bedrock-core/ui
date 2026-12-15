@@ -80,9 +80,11 @@ export const WIDE_RECT = {
  */
 export interface ScrollProps extends ControlProps {
   children?: JSX.Node;
+  /** Overlay a thin track on the right edge instead of reserving a gutter. */
+  scrollbar?: 'inset' | 'overlay';
 }
 
-export const Scroll: FunctionComponent<ScrollProps> = ({ children, ...rest }: ScrollProps): JSX.Element => ({
+export const Scroll: FunctionComponent<ScrollProps> = ({ children, scrollbar, ...rest }: ScrollProps): JSX.Element => ({
   type: SCROLL_SLOT_TYPE,
   props: {
     // Viewport laid out like any other control: control props flow through withControl into
@@ -90,6 +92,7 @@ export const Scroll: FunctionComponent<ScrollProps> = ({ children, ...rest }: Sc
     // unchanged); horizontal scrolling isn't exposed yet.
     ...withControl(rest),
     __axis: 'y' satisfies ScrollAxis,
+    ...scrollbar === 'overlay' ? { __overlayScrollbar: true } : {},
     children,
   },
 });

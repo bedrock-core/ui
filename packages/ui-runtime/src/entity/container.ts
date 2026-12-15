@@ -153,11 +153,10 @@ interface Reached {
   readonly index: number;
 }
 
-/** What a view lends the other side of a move: where a slot leads, and how to fill it. */
+/** Resolve the destination slot and notify its owner after a write. */
 interface Bridge {
   reach(slot: number | string): Reached | undefined;
   wrote(reached: Reached): void;
-  add(itemStack: ItemStack): ItemStack | undefined;
 }
 
 /**
@@ -209,7 +208,7 @@ const wholeOf = <N extends string>(
 
 /**
  * The other side of a move seen as a plain container, addressed by raw index.
- * Nothing reaches and nothing fits when there is no container at all.
+ * Nothing reaches when there is no container.
  */
 const plainBridge = (container: Container | undefined): Bridge => ({
   reach: (slot: number | string): Reached | undefined =>
@@ -219,8 +218,6 @@ const plainBridge = (container: Container | undefined): Bridge => ({
       ? { container, index: slot }
       : undefined),
   wrote: (): void => undefined,
-  add: (itemStack: ItemStack): ItemStack | undefined =>
-    (container === undefined ? itemStack : container.addItem(itemStack)),
 });
 
 /** The bridge the other side of a move lends: its own when it is a view, one built over it when it is not. */
@@ -613,7 +610,7 @@ export const namedContainer = <N extends string = never>(source: ContainerSource
         return undefined;
       }
 
-      const over = bridgeOf(toContainer).add(stack);
+      const over = toContainer.addItem(stack);
 
       put(index, over);
 
@@ -624,7 +621,6 @@ export const namedContainer = <N extends string = never>(source: ContainerSource
   bridges.set(view, {
     reach: (slot: number | string): Reached | undefined => reachAt(viewIndex(slot)),
     wrote: (reached: Reached): void => source.wrote?.(reached.container, reached.index),
-    add: (itemStack: ItemStack): ItemStack | undefined => view.addItem(itemStack),
   });
 
   return view;

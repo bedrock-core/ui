@@ -1,7 +1,7 @@
 import { buildLocales, takeWidthSlot, type ComposedRecord } from '../core/render/buildPass';
 import { useTranslationResolver } from '../data/Translation';
 import { FunctionComponent, JSX } from '../jsx';
-import { parseTrans, splitTrans, TransError } from '../util/trans';
+import { parseTrans, splitTrans, TransError, type TransLayout, type TransPiece } from '../util/trans';
 import { measureText } from '../util/textMetrics';
 import type { ControlProps } from './control';
 import { Panel } from './Panel';
@@ -29,6 +29,8 @@ export interface TransProps extends ControlProps {
    * anything else, a `<Link>` or a `<Button>`, is a press hugging it.
    */
   components?: Readonly<Record<string, JSX.Element>> | readonly JSX.Element[];
+  /** Compose wider lines as the available column grows beyond its solved width. */
+  responsive?: boolean;
   font?: TextFont;
   /** Scale relative to the standard glyph size, as on `<Text>`. */
   scale?: number;
@@ -50,7 +52,7 @@ export interface TransProps extends ControlProps {
  * the build lays the screen out again with it. A compiled screen rendered at runtime draws the
  * pieces its build recorded, so a press among them is an entry in the same place.
  */
-export const Trans: FunctionComponent<TransProps> = ({ i18nKey, translations, components, font, scale, shadow, color, ...layout }: TransProps): JSX.Element => {
+export const Trans: FunctionComponent<TransProps> = ({ i18nKey, translations, components, font, scale, shadow, color, responsive, ...layout }: TransProps): JSX.Element => {
   const resolver = useTranslationResolver();
   const named = componentsByName(components);
   const names = new Set(named.keys());
@@ -66,32 +68,36 @@ export const Trans: FunctionComponent<TransProps> = ({ i18nKey, translations, co
   const lineHeight = measureText({ text: 'A', font, fontSize: scale ?? 1 }).height;
   const aspectSized = layout.aspectRatio !== undefined && Number.isFinite(layout.aspectRatio) && layout.aspectRatio > 0;
 
-  const draw = (lines: readonly (readonly { chain: readonly string[]; values: Readonly<Record<string, string>> }[])[], record?: ComposedRecord): JSX.Element => ({
-    type: panelType(),
-    props: {
-      ...layout,
-      height: layout.height ?? (aspectSized ? undefined : lines.length * lineHeight),
-      ...slot === undefined || locales === undefined ? {} : { __widthSlot: slot.slot },
-      ...record === undefined ? {} : { __trans: record },
-      children: lines.map((pieces, index): JSX.Element => ({
-        type: panelType(),
-        props: {
-          stack: true,
-          flexDirection: 'row',
-          position: 'absolute',
-          top: index * lineHeight,
-          left: 0,
-          width: '100%',
-          height: lineHeight,
-          children: pieces.map(piece => pieceOf(piece.chain, piece.values, named, style, where)),
-        },
-      })),
-    },
-  });
+  const draw = (lines: readonly (readonly TransPiece[])[], record?: ComposedRecord): JSX.Element => {
+    const lineWidths = record?.widths?.flatMap(group => Array<number>(group.count).fill(group.width));
+
+    return {
+      type: panelType(),
+      props: {
+        ...layout,
+        height: layout.height ?? (aspectSized ? undefined : (record?.widths?.[0]?.count ?? lines.length) * lineHeight),
+        ...slot === undefined || locales === undefined ? {} : { __widthSlot: slot.slot },
+        ...record === undefined ? {} : { __trans: record },
+        children: lines.map((pieces, index): JSX.Element => ({
+          type: panelType(),
+          props: {
+            stack: true,
+            flexDirection: 'row',
+            position: 'absolute',
+            top: record?.widths ? 0 : index * lineHeight,
+            left: 0,
+            width: lineWidths?.[index] ?? '100%',
+            height: lineHeight,
+            children: pieces.map(piece => pieceOf(piece.chain, piece.values, named, style, where)),
+          },
+        })),
+      },
+    };
+  };
 
   // At runtime, a compiled screen draws what its build laid out.
   if (slot?.recorded !== undefined) {
-    return draw(slot.recorded.l.map(line => line.map(piece => ({ chain: piece.c, values: { '': piece.v } }))));
+    return draw(slot.recorded.l.map(line => line.map(piece => ({ chain: piece.c, values: { '': piece.v } }))), slot.recorded);
   }
 
   const byLocale = textsOf({ i18nKey, translations, resolver, where });
@@ -113,9 +119,33 @@ export const Trans: FunctionComponent<TransProps> = ({ i18nKey, translations, co
     };
   }
 
-  const { lines } = splitTrans(byLocale, names, slot.width, font, scale ?? 1, where);
+  const compose = (width: number): TransLayout['lines'] => splitTrans(byLocale, names, width, font, scale ?? 1, where).lines;
+  const minimum = responsive ? Math.max(1, Math.floor(slot.width)) : slot.width;
+  const lines = [...compose(minimum)];
+  const widths = [{ width: minimum, count: lines.length }];
+
+  if (responsive && layout.height === undefined && !aspectSized && lines.length > 1) {
+    const natural = Math.ceil(Math.max(...Object.values(byLocale).map(value =>
+      measureText({ text: parseTrans(value, names, where).text, font, fontSize: scale ?? 1 }).width)));
+    let previous = JSON.stringify(lines);
+
+    // Geometric steps bound the number of compositions even for a long translated paragraph.
+    for (let width = minimum; width < natural;) {
+      width = Math.min(natural, Math.ceil(width * 1.5));
+      const wider = compose(width);
+      const signature = JSON.stringify(wider);
+
+      if (signature !== previous) {
+        widths.push({ width, count: wider.length });
+        lines.push(...wider);
+        previous = signature;
+      }
+    }
+  }
+
   const record: ComposedRecord = {
     s: slot.slot,
+    ...widths.length > 1 ? { widths } : {},
     l: lines.map(line => line.map(piece => ({ c: piece.chain, v: piece.values[locales.defaultLocale] ?? Object.values(piece.values)[0] ?? '' }))),
   };
 

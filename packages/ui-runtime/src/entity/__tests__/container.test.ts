@@ -246,6 +246,17 @@ describe('inventoryOf', () => {
     expect(inventory.emptySlotsCount).toBe(2);
   });
 
+  it('transfers to a named inventory and leaves the excess in the source', () => {
+    const source = inventoryOf(createEntity(createContainer(9)), CELLS);
+    const target = inventoryOf(createEntity(createContainer(1)));
+
+    source.setItem('output', new ItemStack('minecraft:coal', 5));
+    target.setItem(0, new ItemStack('minecraft:coal', 62));
+    expect(source.transferItem('output', target)?.amount).toBe(3);
+    expect(source.getItem('output')?.amount).toBe(3);
+    expect(target.getItem(0)?.amount).toBe(64);
+  });
+
   it('moves, swaps and transfers to a plain container and to another inventory', () => {
     const here = createContainer(9);
     const there = createContainer(3);

@@ -103,6 +103,9 @@ export function expandAndResolveContexts(element: JSX.Element, context: Traversa
       }
 
       fiber.contextSnapshot = scope.currentContext;
+
+      if (owner.kind === 'build') { fiber.buildElement = node; }
+
       fiber.compilerCacheEnabled = scope.memoize === true;
 
       const memoized = scope.memoize === true && isCompiledPure(component) && cacheableProps(node.props, component);

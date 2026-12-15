@@ -1,28 +1,35 @@
 import type { AnimationCommand, JSX } from '@bedrock-core/ui-runtime';
-import { ContainerScreenError } from '@bedrock-core/ui-runtime/compile';
-import { animationCommandOf } from './animation/attachments';
+import type { PreparedValues } from './client-values';
+import { ContainerScreenError, FORM_COLLECTION } from '@bedrock-core/ui-runtime/compile';
+import { animationCommandOf, attachmentsOf, targetOf } from './animation/attachments';
 import type { ReadTextureMetadata } from './animation/aseprite';
 import { compileAnimations } from './animation/compile';
-import type { ControlIndex } from './control-index';
-import type { ButtonMapping, Document } from './jsonui';
+import type { IrDocument } from './ir';
+import type { Document } from './jsonui';
+import { animationPressEvent, type PressSignal } from './client-press';
+import { transitionSignals, type TransitionPlan } from './animation/transitions';
 import { swapControlName } from './nodes/primitives/swap';
 import type { IrNode } from './nodes/utils/types';
+import { compileReadingPages } from './reading-pages';
+import { compileClientState } from './client-state';
 
-export function hasClientBehavior({ props }: JSX.Element): boolean {
-  return props.__clientAction !== undefined || props.__animationProps !== undefined
-    || props.__animationId !== undefined || props.__animationRoute !== undefined;
+export function hasClientBehavior({ props, type }: JSX.Element): boolean {
+  return props.__clientText !== undefined || props.__clientColor !== undefined || props.__clientTexture !== undefined
+    || props.__clientRoute !== undefined || props.__clientRoutePage !== undefined || props.__clientState !== undefined || props.__clientVisible !== undefined
+    || props.__clientWidth !== undefined || props.__clientHeight !== undefined || (type === 'swap-slot' && typeof props.id === 'string')
+    || props.__readingKind !== undefined || props.__clientAction !== undefined || props.__animationProps !== undefined
+    || props.__animationId !== undefined || props.__animationRoute !== undefined || props.__transition !== undefined;
 }
-
-/** Route a native press to the event chosen by its action compiler. */
-export type BindClientPress = (index: ControlIndex, element: JSX.Element, eventId: string) => void;
 
 function acceptsClientPress(node: IrNode | undefined): node is Extract<IrNode, { kind: 'button' | 'swap' }> {
   return (node?.kind === 'button' && node.action === 'client') || (node?.kind === 'swap' && node.passive !== true);
 }
 
-export function compileClientBehavior(
-  tree: JSX.Element, nodes: ReadonlyMap<JSX.Element, IrNode>, document: Document, readTextureMetadata?: ReadTextureMetadata,
-): void {
+/** Resolve press owners before the host shares mechanisms between identical buttons. */
+export function prepareClientBehavior(
+  tree: JSX.Element, nodes: ReadonlyMap<JSX.Element, IrNode>, ir: IrDocument,
+  values: PreparedValues, readTextureMetadata?: ReadTextureMetadata, transitions?: TransitionPlan,
+): ((document: Document) => void) | undefined {
   if (nodes.size === 0) { return; }
 
   const animationCommands = new Map<JSX.Element, AnimationCommand>();
@@ -47,29 +54,66 @@ export function compileClientBehavior(
     }
   }
 
-  const bindPress: BindClientPress = (index, element, eventId) => {
+  const attachments = attachmentsOf(tree, animationCommands);
+  const nativePresses = new Map<string, PressSignal[]>();
+  const observed = new Set<string>();
+
+  for (const { playback } of attachments.clips.values()) {
+    if ('from' in playback) { continue; }
+
+    for (const trigger of [playback.on, playback.resetOn]) {
+      if (trigger?.kind === 'press') { observed.add(trigger.target); }
+    }
+  }
+
+  for (const [id, element] of attachments.inputs) {
     const node = nodes.get(element);
 
-    if (!acceptsClientPress(node)) { throw new ContainerScreenError('Animation.press requires a client-side Button, Swap, tab, or disclosure.'); }
+    if (node?.kind === 'button' && node.action === 'client' && !animationCommands.has(element)) { observed.add(id); }
+  }
 
-    const nativeName = node.kind === 'swap' ? swapControlName(document.namespace, node.id) : node.name;
+  const observe = (node: IrNode, event: string, transition: boolean): void => {
+    const signals = transition ? transitionSignals(transitions, event, acceptsClientPress(node), node.kind === 'button' && !!node.collection) : [{ event }];
 
-    index.replace(nativeName, (entry) => {
-      const [[name, control]] = Object.entries(entry);
-      const existing = control.button_mappings ?? [];
+    if (!signals.length) { return; }
 
-      if (existing.some(mapping => mapping.to_button_id === eventId)) { return entry; }
+    if (node.kind === 'button' && node.action !== 'client' && (node.action !== undefined || ir.collection === FORM_COLLECTION)) {
+      (node.pressEvents ??= []).push(...signals);
+    } else if (acceptsClientPress(node)) {
+      const name = node.kind === 'swap' ? swapControlName(ir.namespace, node.id) : node.name;
 
-      // Keep the toggle's own selection mapping and any other listeners on the press.
-      const passThrough = existing.length > 0 ? { consume_event: false } : {};
-      const mappings: ButtonMapping[] = [
-        { from_button_id: 'button.menu_select', to_button_id: eventId, mapping_type: 'pressed', ...passThrough },
-        { from_button_id: 'button.menu_ok', to_button_id: eventId, mapping_type: 'focused', ...passThrough },
-      ];
-
-      return { [name]: { ...control, button_mappings: [...mappings, ...existing] } };
-    });
+      nativePresses.set(name, [...nativePresses.get(name) ?? [], ...signals]);
+    } else {
+      throw new ContainerScreenError('Animation.press requires an action form button or a client-side Button, Swap, tab, or disclosure.');
+    }
   };
 
-  compileAnimations(tree, nodes, document, animationCommands, bindPress, readTextureMetadata);
+  // A contextual link has one authored identity and mutually exclusive hitboxes.
+  const connect = (element: JSX.Element, node: IrNode, event: string, transition: boolean): void => {
+    const observeInput = (input: IrNode): void => {
+      if (input.kind === 'panel') { input.children.forEach(observeInput); } else { observe(input, event, transition); }
+    };
+
+    if (node.kind === 'swap' && node.passive && node.inputs) {
+      node.inputs.forEach(observeInput);
+    } else if (element.props.__animationInputs === true) {
+      observeInput(node);
+    } else { observe(node, event, transition); }
+  };
+
+  for (const id of observed) {
+    const { node, element } = targetOf(attachments.inputs, nodes, id);
+
+    connect(element, node, animationPressEvent(ir.namespace, id), false);
+  }
+
+  for (const [element, node] of nodes) {
+    if (element.props.__transition !== undefined) { connect(element, node, element.props.__transition, true); }
+  }
+
+  return (document) => {
+    compileAnimations(attachments, nodes, document, nativePresses, readTextureMetadata);
+    compileClientState(tree, nodes, document, values);
+    compileReadingPages(nodes, document, values.routeValues);
+  };
 }

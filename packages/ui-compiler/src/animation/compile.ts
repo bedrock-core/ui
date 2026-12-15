@@ -1,11 +1,12 @@
-import type { AnimationCommand, JSX } from '@bedrock-core/ui-runtime';
-import type { BindClientPress } from '../client-actions';
+import type { JSX } from '@bedrock-core/ui-runtime';
+import { animationPressEvent, type PressSignal, withPressEvent } from '../client-press';
+import { swapControlName } from '../nodes/primitives/swap';
 import { ControlIndex } from '../control-index';
 import { FULL, topLeft } from '../faces';
 import type { AnimationReference, Control, ControlEntry, Document } from '../jsonui';
 import type { IrNode } from '../nodes/utils/types';
 import { asepriteOnce, type ReadTextureMetadata } from './aseprite';
-import { attachmentsOf, targetOf } from './attachments';
+import { type AnimationAttachments, targetOf } from './attachments';
 import { binding, signalSources } from './signals';
 import { animatedVisual, mountTarget, poseAt, type Pose } from './targets';
 import { animationError, timelineOf, type Track } from './timeline';
@@ -19,13 +20,11 @@ function checkTarget(node: IrNode, image: boolean, color: boolean): void {
 
 /** Attach prop tracks and connect their drivers to the native screen document. */
 export function compileAnimations(
-  tree: JSX.Element, nodes: ReadonlyMap<JSX.Element, IrNode>, document: Document,
-  animationCommands: ReadonlyMap<JSX.Element, AnimationCommand>, bindPress: BindClientPress,
+  attachments: AnimationAttachments, nodes: ReadonlyMap<JSX.Element, IrNode>, document: Document,
+  nativePresses: ReadonlyMap<string, readonly PressSignal[]>,
   readTextureMetadata?: ReadTextureMetadata,
 ): void {
-  const attachments = attachmentsOf(tree, animationCommands);
-
-  if (attachments.clips.size === 0 && attachments.poses.size === 0 && attachments.aseprite.size === 0 && attachments.inputs.size === 0) { return; }
+  if (attachments.clips.size === 0 && attachments.poses.size === 0 && attachments.aseprite.size === 0 && nativePresses.size === 0) { return; }
 
   const prefix = `${document.namespace}_animation`;
   const screen = document.screen;
@@ -34,24 +33,17 @@ export function compileAnimations(
 
   const index = new ControlIndex(document);
   const { state, sliderSource } = signalSources({ document, screen, prefix, attachments, nodes, index });
-  const pressEvent = (id: string): string => `button.${prefix}_press_${id}`;
+  const namedPress = (id: string): string => animationPressEvent(document.namespace, id);
 
-  const namedPress = (id: string): string => {
-    const { element } = targetOf(attachments.inputs, nodes, id);
-    const event = pressEvent(id);
+  const bindPress = (nativeName: string, eventId: string, reset?: string): void => {
+    index.replace(nativeName, (entry) => {
+      const [[name, control]] = Object.entries(entry);
 
-    bindPress(index, element, event);
-
-    return event;
+      return { [name]: withPressEvent(control, eventId, reset) };
+    });
   };
 
-  for (const [id, element] of attachments.inputs) {
-    const node = nodes.get(element);
-
-    if (node?.kind === 'button' && node.action === 'client' && !animationCommands.has(element)) {
-      bindPress(index, element, pressEvent(id));
-    }
-  }
+  nativePresses.forEach((signals, name) => signals.forEach(({ event, reset }) => bindPress(name, event, reset)));
 
   for (const [id, pose] of attachments.poses) {
     const { node } = targetOf(attachments.targets, nodes, id);
@@ -119,7 +111,9 @@ export function compileAnimations(
     if (play !== undefined && play === reset) { return animationError('play and reset need distinct press inputs.'); }
 
     for (const [element, command] of buttons) {
-      bindPress(index, element, (command === 'play' ? play : reset)!);
+      const node = nodes.get(element)!;
+
+      bindPress(node.kind === 'swap' ? swapControlName(document.namespace, node.id) : node.name, (command === 'play' ? play : reset)!);
     }
 
     const references = (tracks: readonly Track[], name: string, playback?: Playback): Pose =>

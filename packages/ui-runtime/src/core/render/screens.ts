@@ -44,8 +44,13 @@ import { registerScreenMetadata, screenMetadataOf, type ScreenMetadata } from '.
  * an inference miss the build could not see and is reported to the caller.
  */
 export interface CompiledSnapshot {
+  readonly transitions?: import('../../components/transition').TransitionRoutes;
+  /** One row structure per native action-form collection, in document order. */
+  readonly lists?: readonly string[];
   /** Compiler-detected text positions. */
   readonly texts: readonly number[];
+  /** Image ordinals assigned a runtime texture entry by the compiler. */
+  readonly textures?: readonly number[];
   /** Portable compilation data owned by optional component libraries. */
   readonly data?: Readonly<Record<string, unknown>>;
   /** The claim shape the build compiled, as the probe's one-line fingerprint. */
@@ -93,6 +98,38 @@ export interface CompiledContainer {
 
 /** Component -> the title its compiled layout is picked by, and what was baked. */
 const compiled = new WeakMap<FunctionComponent, CompiledScreen>();
+const presentations = new WeakMap<FunctionComponent, FunctionComponent>();
+
+export function presentationSource(screen: FunctionComponent): FunctionComponent {
+  return presentations.get(screen) ?? screen;
+}
+
+/** A presentation keeps its original key and callbacks without registering another destination. */
+export function presentationOf(screen: FunctionComponent, title: string, size: string): FunctionComponent {
+  const record = compiled.get(screen);
+
+  if (!record) { throw new Error('A transition needs a registered screen.'); }
+
+  const root: FunctionComponent = props => screen({ ...props, transitionSize: size });
+
+  presentations.set(root, screen);
+  compiled.set(root, { ...record, title });
+
+  return root;
+}
+
+const buildKeys = new WeakMap<FunctionComponent, string>();
+
+/** Makes forward screen references resolvable before their layouts are compiled. */
+export function registerBuildScreenKey(screen: FunctionComponent, key: string): void {
+  const previous = buildKeys.get(screen);
+
+  if (previous !== undefined && previous !== key) {
+    throw new Error(`The same screen component is exported as both "${previous}" and "${key}".`);
+  }
+
+  buildKeys.set(screen, key);
+}
 
 /** Compiled key -> component and layout record. */
 const byKey = new Map<string, { readonly screen: FunctionComponent; readonly record: CompiledScreen }>();
@@ -108,6 +145,7 @@ const statics = new Map<string, StaticScreenRecord>();
 export interface StaticScreenRecord {
   readonly key: string;
   readonly title: string;
+  readonly transitions?: CompiledSnapshot['transitions'];
   readonly values: readonly DisplayText[];
   readonly actions: readonly unknown[];
 }
@@ -179,7 +217,7 @@ export function containerTextsOf(screen: FunctionComponent): readonly number[] |
 export function compiledKeyOf(screen: unknown): string | undefined {
   const component = componentOf(screen);
 
-  return component === undefined ? undefined : screenMetadataOf(component)?.key;
+  return component === undefined ? undefined : compiled.get(component)?.key ?? screenMetadataOf(component)?.key ?? buildKeys.get(component);
 }
 
 /**

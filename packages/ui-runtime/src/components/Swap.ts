@@ -1,5 +1,6 @@
 import { childElements } from '../core/guards';
 import type { ClientAction } from '../core/client-action';
+import { stateForPress } from '../hooks/useClientState';
 import type { FunctionComponent, JSX } from '../jsx';
 import { type ControlProps, withControl } from './control';
 
@@ -64,6 +65,7 @@ export interface SwapLookProps extends ControlProps {
 }
 
 export interface SwapProps extends ControlProps {
+  transition?: string;
   /** @internal Size an inline navigation input to its client-rendered caption. */
   hug?: boolean;
   /** @internal Content measured in normal flow and drawn above the toggle faces. */
@@ -94,7 +96,7 @@ export interface SwapProps extends ControlProps {
   /** Which state the screen opens in. Off by default. */
   defaultOn?: boolean;
   /** A client action to run when pressed. */
-  onPress?: ClientAction;
+  onPress?: ClientAction | (() => void);
   children?: JSX.Node;
 }
 
@@ -129,30 +131,38 @@ const isLook = (element: JSX.Element): boolean => {
 
 const SwapRoot: FunctionComponent<SwapProps> = (
   { id, group, index, exclusive, defaultOn, onPress, passive, hug, caption, inputs, children, ...layout }: SwapProps,
-): JSX.Element => ({
-  type: SWAP_SLOT_TYPE,
-  props: {
-    ...withControl(layout),
-    id,
-    group,
-    index,
-    exclusive,
-    defaultOn,
-    ...onPress === undefined ? {} : { __clientAction: onPress },
-    ...passive === true ? { passive: true } : {},
-    ...hug === true ? { __hug: true } : {},
-    children: [
-      ...childElements(children).filter(isLook), ...childElements(caption),
-      ...inputs === undefined
-        ? []
-        : [{
-            type: SWAP_LOOK_SLOT_TYPE,
-            props: { ...withControl({ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }),
-              __swapInputs: true, children: inputs },
-          }],
-    ],
-  },
-});
+): JSX.Element => {
+  const state = stateForPress(onPress);
+
+  if (typeof onPress === 'function' && !state) { throw new Error('Swap.onPress requires a compiled client state update or client action.'); }
+
+  return ({
+    type: SWAP_SLOT_TYPE,
+    props: {
+      ...withControl(layout),
+      ...layout.transition !== undefined && { __transition: layout.transition },
+      id,
+      group,
+      index,
+      exclusive,
+      defaultOn: state?.initial ?? defaultOn,
+      ...state === undefined ? {} : { __clientState: state },
+      ...onPress === undefined || state ? {} : { __clientAction: onPress },
+      ...passive === true ? { passive: true } : {},
+      ...hug === true ? { __hug: true } : {},
+      children: [
+        ...childElements(children).filter(isLook), ...childElements(caption),
+        ...inputs === undefined
+          ? []
+          : [{
+              type: SWAP_LOOK_SLOT_TYPE,
+              props: { ...withControl({ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }),
+                __swapInputs: true, children: inputs },
+            }],
+      ],
+    },
+  });
+};
 
 interface SwapComponent extends FunctionComponent<SwapProps> {
   Look: FunctionComponent<SwapLookProps>;

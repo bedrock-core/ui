@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Container, Screen, registerCompiledScreen, renderSession, type FunctionComponent,

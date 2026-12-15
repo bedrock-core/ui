@@ -1,48 +1,25 @@
-import type { FunctionComponent, JSX } from '../jsx';
+import { getCurrentFiber } from '../core/fabric';
+import { ContainerScreenError } from '../core/types';
+import type { JSX } from '../jsx';
 import { type ControlProps, withControl } from './control';
+import { Panel } from './Panel';
 
-/**
- * A variable count on a frozen screen.
- *
- * A compiled screen cannot add or drop a row at runtime — the build numbered
- * every cell once — so `<List>` is the one legal way to render "however many
- * there are": `max` copies of the row are compiled, a carried int says how
- * many are real, and the compiled gates hide the rest client-side. The shape
- * never moves; only the count does.
- *
- * The row function is called `max` times on EVERY render, `undefined` beyond
- * the data, which is what makes the shape independent of the data by
- * construction: a row must render the same elements for `undefined` as for an
- * item, with empty values — the same contract a probe would otherwise refuse.
- * Values that differ per item inside a row travel like any other live value
- * (`maxLength` text, `visible`); a baked string fed from item data stays the
- * build's value, which `debug` reports.
- *
- * Hidden rows take no space: the list compiles to a stack panel, which gives
- * an invisible child no room, so the visible rows pack from the top and a
- * scroll over the list scrolls exactly as far as the real rows — the one
- * runtime reflow a compiled screen has, and it is the engine's own.
- *
- * Items beyond `max` are not shown and not carried. `max` is the screen's
- * honest capacity, the way `maxLength` is a string's.
- */
-
-/** Host type for the list container. Laid out as a flex column; lowered by the compiler. */
 export const LIST_SLOT_TYPE = 'list-slot';
+export const FACTORY_LIST_TYPE = 'factory-list';
 
-export interface ListProps<T> extends ControlProps {
-  /** How many rows are compiled. The screen's capacity, declared. */
-  max: number;
-  /** The data. Only the first `max` are shown; the count travels as one int. */
+/** Literal rows compile in place. Runtime action forms repeat a fixed row with
+ * one label, one icon and one BP press at most, plus local toggles. */
+export type ListProps<T> = ControlProps & {
   items: readonly T[];
-  /**
-   * One row. Called for every compiled slot with the item at that index, or
-   * `undefined` past the data — return the same elements either way, with
-   * empty values, so the shape holds still.
-   */
-  row: (item: T | undefined, index: number) => JSX.Element;
   children?: never;
-}
+} & ({
+  max?: never;
+  row: (item: T, index: number) => JSX.Element;
+} | {
+  /** Compile a fixed number of slots. Unused slots receive undefined. */
+  max: number;
+  row: (item: T | undefined, index: number) => JSX.Element;
+});
 
 /**
  * How many rows are real this render — what the int entry carries.
@@ -72,7 +49,37 @@ export function listCapacity(element: JSX.Element): number | undefined {
   return typeof max === 'number' && max >= 1 ? String(Math.floor(max)).length : undefined;
 }
 
-const ListRoot = <T>({ max, items, row, ...layout }: ListProps<T>): JSX.Element => {
+function template<T>(items: readonly T[], row: (item: T, index: number) => JSX.Element): JSX.Element {
+  if (items.length) { return row(items[0], 0); }
+
+  try {
+    // A blank string also allows direct property reads on an empty data source.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- build-only sample, never dispatched
+    return row('' as T, 0);
+  } catch (error) {
+    throw new ContainerScreenError('Cannot build an empty List template. Use direct fields or supply initial row data. ' + String(error));
+  }
+}
+
+export function List<T>({ max, items, row, ...layout }: ListProps<T>): JSX.Element {
+  if (max === undefined) {
+    if ('__fixedItems' in layout && layout.__fixedItems === true) {
+      return Panel({ flexDirection: 'column', ...layout, children: items.map(row) });
+    }
+
+    // Only the template participates in build layout. The BP renders the real
+    // rows, including their press closures, once for each form presentation.
+    const building = getCurrentFiber()[0]?.owner.kind === 'build';
+
+    return {
+      type: FACTORY_LIST_TYPE,
+      props: {
+        ...withControl({ flexDirection: 'column', ...layout }),
+        children: building ? [template(items, row)] : items.map(row),
+      },
+    };
+  }
+
   const capacity = Math.max(1, Math.floor(max));
 
   return {
@@ -85,7 +92,4 @@ const ListRoot = <T>({ max, items, row, ...layout }: ListProps<T>): JSX.Element 
       children: Array.from({ length: capacity }, (_, index) => row(items[index], index)),
     },
   };
-};
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a generic component erases to this for JSX use
-export const List: FunctionComponent<ListProps<any>> = ListRoot;
+}

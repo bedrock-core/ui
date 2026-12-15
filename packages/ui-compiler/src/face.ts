@@ -24,6 +24,7 @@
  */
 
 import { ContainerScreenError } from '@bedrock-core/ui-runtime/compile';
+import { bindClientValue, type prepareClientValues } from './client-values';
 import type { IrDocument, PanelNode } from './ir';
 import type { Control, ControlEntry, Document } from './jsonui';
 import { type FlowPanel, flowPanel, flowPanels } from './flow';
@@ -81,7 +82,7 @@ const canonical = (entries: ControlEntry[]): ControlEntry[] => entries.map((entr
  *
  * @param doc - The solved IR.
  */
-export const faceOf = (doc: IrDocument): FaceDocument => {
+export const faceOf = (doc: IrDocument, values?: ReturnType<typeof prepareClientValues>): FaceDocument => {
   const facesNamespace = doc.faces ?? facesNamespaceOf(doc.namespace);
   const faces: Record<string, Control> = {};
   const sockets: Socket[] = [];
@@ -91,6 +92,9 @@ export const faceOf = (doc: IrDocument): FaceDocument => {
     sockets.push(...socketsOf(node));
 
     const drawn = node.carriedLook === undefined ? definitionFor(node.kind).face(node, context) : versionsOf(node, node.carriedLook.looks);
+    const fields = node.kind === 'text' || node.kind === 'image' ? node.clientValues : undefined;
+
+    if (fields) { Object.values(drawn).forEach(control => bindClientValue(control, fields)); }
 
     return node.follows === undefined ? drawn : following(node, node.follows, drawn);
   };
@@ -235,6 +239,8 @@ export const faceOf = (doc: IrDocument): FaceDocument => {
   const canvas: Control = {
     type: 'panel',
     size: root.native?.size ?? sizeOf(root.rect),
+    ...root.native?.min_size === undefined ? {} : { min_size: root.native.min_size },
+    ...root.native?.max_size === undefined ? {} : { max_size: root.native.max_size },
     ...topLeft,
     // The canvas keeps its children a layer above its background, exactly as
     // a panel does — see the panel face for why an equal layer is not enough.
@@ -269,7 +275,7 @@ export const faceOf = (doc: IrDocument): FaceDocument => {
 
   detachOwners(canvas);
 
-  canvas.controls = [...owners, ...[...selectionSources].map(([name, control]) => ({ [name]: control })), ...canvas.controls ?? []];
+  canvas.controls = [...owners, ...[...selectionSources].map(([name, control]) => ({ [name]: control })), ...values?.controls ?? [], ...canvas.controls ?? []];
 
   if (doc.backdrop !== undefined) {
     // The whole screen, not the canvas: the router mounts it behind the

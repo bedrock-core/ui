@@ -1,4 +1,5 @@
 import { hostFor, requireOwner } from '../../hosts';
+import { separateFormLists } from '../../hosts/form/lists';
 import { containerHost, containerRoot } from '../../components/Container';
 import { ContainerScreenError } from '../types';
 import { isControlled } from '../../components/control';
@@ -231,7 +232,7 @@ export function buildTree(element: JSX.Element, owner: Owner, compiled?: boolean
   // Phase 4: what the tree NEEDS against what the host OFFERS, plus the rules
   // every screen obeys — so dynamically-built or type-escaped trees fail loud,
   // by name, before anything is presented or emitted.
-  validate(result, host, frozen);
+  separateFormLists(result, validate(result, host, frozen));
 
   return result;
 }

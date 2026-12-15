@@ -32,7 +32,7 @@ export interface TextFace extends Box, TextStyle {
 export const textFace: Face<TextFace> = data => (
   data.hug === true
     ? entry(data.name, { ...placed(data), type: 'panel', size: HUG, controls: [{ glyphs: hugged(data) }] })
-    : entry(data.name, { ...placed(data), ...glyphs(data), ...data.bounded === true ? { max_size: sizeOf(data.rect) } : {} })
+    : entry(data.name, { ...placed(data), ...glyphs(data), ...data.bounded === true ? { max_size: data.native?.max_size ?? data.native?.size ?? sizeOf(data.rect) } : {} })
 );
 
 /** The label inside a hugging box: its own natural size, drawn from the top left. */

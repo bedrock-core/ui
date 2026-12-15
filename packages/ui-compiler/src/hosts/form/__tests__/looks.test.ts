@@ -3,7 +3,21 @@ import { Button, compiledValuesOf, Panel, Screen as ScreenRoot, Text, useState }
 import { buildScreenOnce } from '@bedrock-core/ui-runtime/compile';
 import { describe, expect, it, vi } from 'vitest';
 import { definition, eachControl } from '../../../__fixtures__/helpers';
+import type { Control } from '../../../jsonui';
 import { compileFormScreen } from '../compile';
+
+const expectLook = (gate: Control | undefined, address: number | undefined, index: number): void => {
+  expect(gate?.collection_index).toBe(address);
+  expect(gate?.visible).toBe('#visible');
+  expect(gate?.property_bag).toEqual({ '#visible': index === 0 });
+  expect(gate?.bindings).toEqual([{
+    binding_type: 'collection',
+    binding_collection_name: 'form_buttons',
+    binding_name: `(#form_button_text = 'k${String(index)}')`,
+    binding_name_override: '#visible',
+    binding_condition: 'always',
+  }]);
+};
 
 /**
  * A look that follows state, as the form draws it.
@@ -86,25 +100,20 @@ describe('a button whose look follows state', () => {
     expect(looks[0]?.length).toBe(2);
   });
 
-  it('draws a face per look, gated on that entry', () => {
+  it('selects every button face directly from the look entry and keeps the button as the press target', () => {
     const states = definition(compiled.document, 'press_1_states');
-    const [rest] = states.controls ?? [];
-    const gate = rest?.['default'];
+    const disabled = definition(compiled.document, 'press_1').controls?.[1]?.disabled;
+    const address = compiled.entries.find(entry => entry.carrier === 'enum')?.entry;
 
-    expect(gate?.type).toBe('stack_panel');
-    expect(gate?.collection_name).toBe('form_buttons');
+    expect(states.bindings).toEqual([{ binding_type: 'collection_details', binding_collection_name: 'form_buttons' }]);
+    const [rest, hover, pressed] = states.controls ?? [];
 
-    const gates = gate?.controls ?? [];
-
-    expect(gates).toHaveLength(2);
-
-    const [first, second] = gates.map(entry => Object.values(entry)[0]);
-
-    // Seeded with the look the build drew, then decided by the entry.
-    expect(first?.property_bag).toEqual({ '#visible': true });
-    expect(second?.property_bag).toEqual({ '#visible': false });
-    expect(first?.bindings?.[1]).toMatchObject({ source_property_name: "(#look = 'k0')", target_property_name: '#visible' });
-    expect(second?.bindings?.[1]).toMatchObject({ source_property_name: "(#look = 'k1')", target_property_name: '#visible' });
+    for (const stack of [rest?.default, hover?.hover, pressed?.pressed, disabled?.controls?.[0]?.face]) {
+      expect(stack).toMatchObject({ type: 'stack_panel', collection_name: 'form_buttons' });
+      expect(stack?.controls).toHaveLength(2);
+      expectLook(stack?.controls?.[0]?.look_0, address, 0);
+      expectLook(stack?.controls?.[1]?.look_1, address, 1);
+    }
   });
 
   it('records the looks so a render at runtime names the same one', () => {
@@ -146,14 +155,15 @@ describe('any other element whose look follows state', () => {
   });
 
   it('is drawn once per look, each gated on its entry, with its children drawn once', () => {
-    const gates: string[] = [];
+    const address = compiled.entries.find(entry => entry.carrier === 'enum')?.entry;
+    let gates = 0;
     let inside = 0;
 
-    eachControl(compiled.document, (_name, control) => {
-      for (const binding of control.bindings ?? []) {
-        if (binding.source_property_name?.includes('#look_value') === true) {
-          gates.push(binding.source_property_name);
-        }
+    eachControl(compiled.document, (name, control) => {
+      if (name.endsWith('_look')) {
+        expect(control.collection_name).toBe('form_buttons');
+        expectLook(control.controls?.[0]?.gate, address, gates);
+        gates += 1;
       }
 
       if (control.text === 'inside') {
@@ -161,7 +171,7 @@ describe('any other element whose look follows state', () => {
       }
     });
 
-    expect(gates).toEqual(["(#look_value = 'k0')", "(#look_value = 'k1')"]);
+    expect(gates).toBe(2);
     expect(inside).toBe(1);
   });
 

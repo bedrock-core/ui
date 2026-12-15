@@ -16,11 +16,90 @@ const probe = (body: FunctionComponent): ReturnType<typeof probeLiveness> =>
   probeLiveness(() => buildScreenOnce(screen(body)));
 
 describe('probeLiveness', () => {
+  it('handles a missing player in an async press and observes its synchronous state updates', async () => {
+    let attempts = 0;
+    const result = probe(() => {
+      const [active, setActive] = useState(false);
+
+      return Panel({ children: [
+        Button({ onPress: async event => {
+          attempts++;
+          setActive(true);
+          await Promise.resolve(event.player.id);
+        } }),
+        Text({ children: active ? 'yes' : 'no' }),
+      ] });
+    });
+
+    await Promise.resolve();
+    expect(attempts).toBeGreaterThan(0);
+    expect(result.texts).toHaveLength(1);
+  });
+
   it('finds nothing in a screen that holds no state', () => {
     const result = probe((): JSX.Element => Text({ children: 'BEDROCK CORE' }));
 
     expect(result.texts).toEqual([]);
     expect(result.shape).toBeUndefined();
+    expect(result.values).toBeUndefined();
+  });
+
+  it('observes the same renders without confusing two sites at one position', () => {
+    let renders = 0;
+    const body = (inspect: boolean): JSX.Element => {
+      const [open] = useState(false);
+      const label = Text({ children: open ? 'A' : 'B' });
+
+      renders++;
+
+      if (inspect) { label.props.__valueSource = { site: open ? 'first' : 'second', origins: ['build'] }; }
+
+      return label;
+    };
+    const normal = probe(() => body(false));
+    const baseline = renders;
+
+    renders = 0;
+    const { values, ...observed } = probe(() => body(true));
+
+    expect(renders).toBe(baseline);
+    expect(observed).toEqual(normal);
+    expect(values).toMatchObject([{ site: 'second', sameSite: false, changed: false }]);
+  });
+
+  it('keeps new dependencies observed at the same site even when the displayed value stays equal', () => {
+    const result = probe(() => {
+      const [open] = useState(false);
+      const label = Text({ children: 'Same' });
+
+      label.props.__valueSource = { site: 'row', origins: open ? ['runtime'] : ['build'] };
+
+      return label;
+    });
+
+    expect(result.values).toMatchObject([{ sameSite: true, changed: false, origins: ['runtime'] }]);
+    expect(result.texts).toEqual([0]);
+  });
+
+  it('only removes a dynamic text marker with stable source proof and no observed change', () => {
+    const result = probe(() => {
+      const [open] = useState(false);
+      const label = (value: string, site: string, unknown = false): JSX.Element => {
+        const element = Text({ children: value, width: 40 });
+
+        element.props.__textDynamic = true;
+        element.props.__valueSource = { site, origins: [unknown ? 'unknown' : 'build'] };
+
+        return element;
+      };
+
+      return Panel({ children: [
+        label('fixed', 'a'), label('same', 'b', true), label(open ? 'on' : 'off', 'c'), label('same', open ? 'd' : 'e'),
+      ] });
+    });
+
+    expect(result.texts).toEqual([1, 2, 3]);
+    expect(result.values?.map(value => value.current)).toEqual(['baked', 'runtime', 'runtime', 'runtime']);
   });
 
   it('finds baked text that a state change moves, and how long it got', () => {
@@ -41,6 +120,20 @@ describe('probeLiveness', () => {
     });
 
     expect(result.texts).toEqual([0]);
+  });
+
+  it('retains a forwarded RawMessage that needs client resolution', () => {
+    const result = probe(() => {
+      const props = {
+        __valueSource: { site: 'row', origins: ['build'] as const }, __textDynamic: true, width: 80,
+        children: { translate: 'greeting', with: ['Alex'] },
+      };
+
+      return Text(props);
+    });
+
+    expect(result.texts).toEqual([0]);
+    expect(result.values?.[0]?.current).toBe('runtime');
   });
 
   it('retains source-derived text when its external value is unavailable during the build', () => {

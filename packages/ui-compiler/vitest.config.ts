@@ -1,13 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { clientStateSource } from './src/builder/transforms/client-state.ts';
 
 const runtime = (file: string): string =>
   fileURLToPath(new URL(`../ui-runtime/src/${file}`, import.meta.url));
 
 export default defineConfig({
+  plugins: [clientStateSource()],
   test: {
     environment: 'node',
-    include: ['src/**/*.{test,spec}.ts', 'src/**/__tests__/**/*.ts'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/__tests__/**/*.ts'],
     // The compiler runs the runtime's own phases, so it needs the runtime's own
     // test doubles for the game modules. Pointing at source rather than a build
     // is deliberate: the two move together, and a stale build would hide a break.

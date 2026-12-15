@@ -12,7 +12,8 @@ import { Scroll } from '../../../components/Scroll';
 import { Text } from '../../../components/Text';
 import { Toggle } from '../../../components/Toggle';
 import { Trans } from '../../../components/Trans';
-import { TranslationContext } from '../../../data/Translation';
+import { createI18n } from '@bedrock-core/i18n';
+import { defaultResolverFor, registerScreenTranslations, TranslationContext } from '../../../data/Translation';
 import { useState } from '../../../hooks';
 import { compiledValuesOf } from '../../../hosts/form/runtime';
 import { LOOK_PREFIX } from '../../../hosts/form/contract';
@@ -23,7 +24,8 @@ import { bakedWalk } from '../../ir/probe';
 import { visibleCandidates } from '../../ir/claims';
 import { setBuildLocales, takeWidthSlot } from '../buildPass';
 import * as layout from '../phases/layout';
-import type { CompiledSnapshot } from '../screens';
+import { registerCompiledScreen, type CompiledSnapshot } from '../screens';
+import { transitionScreen } from '../transitions';
 import { clearSession, setSessionRoot } from '../session';
 import { buildTree, cleanupComponentTree } from '../tree';
 
@@ -71,6 +73,28 @@ afterEach(() => {
 });
 
 describe('building compiled action form values', () => {
+  it('resolves each compiled screen against its owning catalog and current viewer', () => {
+    const shop = (): JSX.Element => el(Text);
+    const lodge = (): JSX.Element => el(Text);
+    const viewer = player();
+
+    if (viewer.kind !== 'player') { throw new Error('Expected player fixture'); }
+    Object.assign(viewer.player, { getDynamicProperty: () => undefined, clientSystemInfo: { locale: 'es_ES' } });
+    registerScreenTranslations(shop, createI18n({ en_US: { title: 'Shop' }, es_ES: { title: 'Tienda' } }, { namespace: 'shop', asDefault: false }));
+    registerScreenTranslations(lodge, createI18n({ en_US: { title: 'Lodge' }, es_ES: { title: 'Posada' } }, { namespace: 'lodge', asDefault: false }));
+    expect(defaultResolverFor(viewer, shop)?.('shop.title')).toBe('Tienda');
+    expect(defaultResolverFor(viewer, lodge)?.('lodge.title')).toBe('Posada');
+    expect(defaultResolverFor(viewer, lodge)?.('shop.title')).toBeUndefined();
+    expect(defaultResolverFor(BUILD_OWNER, shop)?.('shop.title')).toBe('Shop');
+    registerCompiledScreen(shop, { key: 'shop:store', title: 'store', snapshot: {
+      ...snapshot, transitions: { initial: 'full', sizes: ['full', 'compact'], arrivals: [], actions: [] },
+    } });
+    const compact = transitionScreen(shop, { size: 'compact' });
+
+    expect(defaultResolverFor(viewer, compact)?.('shop.title')).toBe('Tienda');
+    expect(transitionScreen(compact, { size: 'full' })).toBe(shop);
+  });
+
   it('skips layout only for a player with a compiled snapshot and debug disabled', () => {
     const measure = vi.spyOn(layout, 'computeLayout');
     const root = el(Screen, { children: el(Panel, { width: 250, height: 80, children: el(Text, { maxLength: 8, children: 'hello' }) }) });

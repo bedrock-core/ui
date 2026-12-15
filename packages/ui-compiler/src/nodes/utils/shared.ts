@@ -78,6 +78,11 @@ export const collapses = (node: IrNode): boolean =>
 export const folds = (node: IrNode): boolean =>
   collapses(node) || node.carriedVisible !== undefined;
 
+/** Whether a native stack row follows text whose height depends on the client's column width. */
+export const measuresTextHeight = (node: IrNode): boolean =>
+  (node.kind === 'text' && node.wraps === true && !node.bounded && node.address === undefined)
+  || (node.kind === 'panel' && (node.fitChildren === true || node.transWidths !== undefined));
+
 /** A collection name, made safe to sit in a definition name and a reference. */
 export const collectionKey = (collection: string): string => collection.replaceAll(/[^A-Za-z0-9_]/g, '_');
 

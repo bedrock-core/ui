@@ -1,10 +1,13 @@
 import { IMAGE_TYPE, liveTexture } from '@bedrock-core/ui-runtime/compile';
 import { imageFace } from '../../faces';
+import type { ClientReaders } from '../../client-values';
 import { boxOf, tailOf } from '../utils/shared';
 import type { NodeBase, NodeDefinition } from '../utils/types';
 
 export interface ImageNode extends NodeBase {
+  collection?: true;
   kind: 'image';
+  clientValues?: ClientReaders;
   /** The baked path, or the one the build rendered with when the texture is carried. */
   texture: string;
   /**
@@ -32,7 +35,9 @@ export const imageDefinition: NodeDefinition<ImageNode> = {
       rect: ctx.rect,
       ...ctx.decoration,
       texture: tailOf(element.props.value) ?? '',
-      ...liveTexture(element) ? { address: ctx.channelOf(element).address } : {},
+      ...element.props.__collectionField
+        ? { collection: true as const }
+        : liveTexture(element) ? { address: ctx.channelOf(element).address } : {},
     };
   },
 

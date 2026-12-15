@@ -634,6 +634,32 @@ describe('a screen as another addon can show it', () => {
     clearHistory(player.id);
   });
 
+  it('uses the arrival once across static links and keeps it out of Back history', async () => {
+    const player = Object.assign(nextPlayer(), { isValid: true });
+    const delay = vi.spyOn(system, 'waitTicks').mockResolvedValue(undefined);
+    const transitions = { initial: 'full', sizes: ['full'], actions: ['up'], arrivals: ['up'] };
+    const table: Record<string, ScreenReference> = {
+      first: { key: 'first', title: 'one', values: [''], targets: [{ to: 'second', transition: 'up' }], transitions },
+      second: { key: 'second', title: 'two', values: [''], targets: [{ back: true }], transitions },
+    };
+
+    __setDeferredShows(true);
+    const walk = presentReference(key => table[key], 'first', player, { enter: 'up' });
+
+    await untilShown();
+    expect(__lastActionForm()?.titleText).toBe('one__window_up_full');
+    __resolveShow({ canceled: false, selection: 0 });
+    await untilShown();
+    expect(delay).toHaveBeenCalledOnce();
+    expect(__lastActionForm()?.titleText).toBe('two__window_up_full');
+    expect(currentLocation(player)).toEqual({ key: 'second' });
+    __resolveShow({ canceled: false, selection: 0 });
+    await untilShown();
+    expect(__lastActionForm()?.titleText).toBe('one');
+    __resolveShow({ canceled: true });
+    await expect(walk).resolves.toBe('done');
+  });
+
   it('follows the links of a foreign screen until one leads nowhere', async () => {
     const player = nextPlayer();
     const table: Record<string, ScreenReference> = {

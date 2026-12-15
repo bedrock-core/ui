@@ -101,7 +101,9 @@ export interface Control {
   type?: ControlType;
   /** Named animations are declared beside ordinary control definitions. */
   anim_type?: 'alpha' | 'offset' | 'size' | 'color' | 'uv' | 'clip' | 'flip_book' | 'aseprite_flip_book' | 'wait';
-  duration?: number;
+  duration?: number | '$transition_time_pop' | '$transition_time_push';
+  anims?: AnimationReference[];
+  end_event?: string;
   easing?: AnimationEasing;
   from?: number | [Measure, Measure] | [number, number, number];
   to?: number | [Measure, Measure] | [number, number, number];
@@ -154,7 +156,7 @@ export interface Control {
 
   /* label */
   text?: string;
-  color?: [number, number, number] | AnimationReference;
+  color?: [number, number, number] | [number, number, number, number] | AnimationReference | '#color';
   shadow?: boolean;
   /** Undocumented by Mojang. Labels localize by default; literals need this off. */
   localize?: boolean;
@@ -187,7 +189,7 @@ export interface Control {
    * type does — which is the only way to hold a control that validates itself
    * against the entry behind it.
    */
-  factory?: { name: string; control_name?: string; control_ids?: Record<string, string> };
+  factory?: { name: string; control_name?: string; control_ids?: Record<string, string>; factory_variables?: string[] };
   /**
    * Undocumented by Mojang. Accepted ONLY on a direct child of a control that
    * declares `collection_name`; anywhere else the engine rejects it outright.
@@ -214,6 +216,7 @@ export interface Control {
   text_alignment?: 'left' | 'center' | 'right';
   /** Documented. A control with this off takes no focus, so it cannot be interacted with. */
   focus_enabled?: boolean;
+  consume_event?: boolean;
   /** Documented. The sound a button plays when pressed. */
   sound_name?: string;
   sound_volume?: number;

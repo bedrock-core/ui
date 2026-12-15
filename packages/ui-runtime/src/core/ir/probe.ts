@@ -1,5 +1,7 @@
 import { BUTTON_TYPE } from '../../components/Button';
+import { liveTexture } from '../../components/Image';
 import { listCapacity } from '../../components/List';
+import { formLists } from '../../hosts/form/lists';
 import { isTextElementType } from '../../components/Text';
 import type { JSX } from '../../jsx';
 import { BUILD_OWNER, getFibersForOwner } from '../fabric';
@@ -10,7 +12,8 @@ import { isHandler, type PressEvent } from '../events';
 import { setStateSeed, type StateSeed } from '../render/session';
 import { cleanupComponentTree } from '../render/tree';
 import { claim, hasMechanism, visibleCandidates, visibleWalk } from './claims';
-import { textElements, textValues } from './text';
+import { channelValue, valueElements } from './text';
+import { observeValues, type ValueObservation } from './valueSources';
 
 // The exact function is tagged: copying its metadata cannot certify a wrapper.
 const PLAYER_REQUIRED = Symbol.for('@bedrock-core/ui-runtime/player-required');
@@ -60,8 +63,12 @@ export interface VariantTable {
 }
 
 export interface Probe {
+  /** Build-only comparisons for source-instrumented controls. */
+  readonly values?: readonly ValueObservation[];
   /** Document positions supplied by source analysis or detected by state probes. */
   readonly texts: readonly number[];
+  /** Image positions needing a texture entry in addition to explicitly live images. */
+  readonly textures?: readonly number[];
   /**
    * Baked props that a state change moved: everything the build writes into
    * JSON UI except the two with carriers of their own, `text` and `visible`.
@@ -84,13 +91,7 @@ export interface Probe {
    * drop or reorder a cell between renders — the build numbered them once.
    */
   readonly shape?: ShapeChange;
-  /**
-   * Elements whose `visible` a state change flipped, as ordinals into
-   * {@link visibleCandidates}. Not an error: a live visible is what a host
-   * CARRIES — a form spends one entry on it — and the ordinals are what the
-   * compiled snapshot hands the runtime so both sides mark the same elements.
-   * A host with no bool carrier turns these into build errors instead.
-   */
+  /** Script-driven visibility gates, as ordinals into {@link visibleCandidates}. */
   readonly liveVisibles: readonly number[];
 }
 
@@ -124,7 +125,7 @@ const NOT_BAKED = new Set(['children', 'key', 'testId', 'testRole', 'testName', 
  * state change that moves one moves the screen.
  */
 const BAKED_PRIVATE = new Set(['__color', '__textAlign', '__background', '__optionFontType', '__optionFontScale',
-  '__animationProps', '__clientAction', '__animationId']);
+  '__animationProps', '__clientAction', '__clientState', '__animationId']);
 
 /**
  * What the layout solved rather than what an author wrote.
@@ -495,7 +496,7 @@ const members = (list: readonly unknown[], candidates: { strings: string[]; numb
  * actually reach.
  */
 const pressesIn = (tree: JSX.Element): ((event: PressEvent) => unknown)[] =>
-  bakedWalk(tree).flatMap((element) => {
+  [...bakedWalk(tree), ...formLists(tree).flatMap(list => list.rows.flatMap(row => row.press ? [row.press] : []))].flatMap((element) => {
     const { onPress } = element.props;
 
     return isHandler<(event: PressEvent) => unknown>(onPress) ? [onPress] : [];
@@ -637,7 +638,9 @@ export function probeLiveness(build: () => JSX.Element): Probe {
   const reference = build();
   const slots = slotsOf(getFibersForOwner(BUILD_OWNER));
   const referenceShape = shapeOf(reference);
-  const referenceTexts = textValues(reference);
+  const { labels, images } = valueElements(reference);
+  const referenceTexts = labels.map(channelValue);
+  const referenceTextures = images.map(channelValue);
   const referenceProps = bakedProps(reference);
   const { elements: referenceElements, owners } = walkWithOwners(reference);
   const referenceLayoutInputs = referenceElements.map(layoutInputsOf);
@@ -645,9 +648,9 @@ export function probeLiveness(build: () => JSX.Element): Probe {
   const candidates = visibleCandidates(reference);
   const referenceVisibles = candidates.map(element => element.props.visible !== false);
 
-  const texts = new Set<number>(
-    textElements(reference).flatMap((element, position) => element.props.__textDynamic === true ? [position] : []),
-  );
+  const values = observeValues(referenceElements, labels, images, candidates);
+  const texts = new Set<number>();
+  const textures = new Set<number>();
   const moved = new Map<string, FrozenProp>();
   const solved = new Map<string, FrozenProp>();
   const changedTextLayout = new Set<number>();
@@ -655,13 +658,7 @@ export function probeLiveness(build: () => JSX.Element): Probe {
   // Every render's props, per element, so a prop that moved can be read back
   // as the set of values it took rather than as the first change alone.
   const seen: Record<string, unknown>[][] = referenceProps.map(entry => [entry.props]);
-  // Declared carriers first: an element marked `liveVisible` is carried
-  // whether or not a probe below flips it — a visibility that is false in
-  // the reference and in every perturbation (a row whose kind no probe
-  // value reaches) would otherwise bake hidden.
-  const liveVisibles = new Set<number>(
-    candidates.flatMap((element, ordinal) => element.props.liveVisible === true ? [ordinal] : []),
-  );
+  const liveVisibles = new Set<number>();
   let shape: ShapeChange | undefined;
 
   /** What one other render of the same screen says, whatever reached it. */
@@ -676,6 +673,8 @@ export function probeLiveness(build: () => JSX.Element): Probe {
     }
 
     const probedElements = bakedWalk(probed);
+
+    values?.compare(probedElements);
     const probedProps = bakedProps(probed);
     let inputsChanged = probedElements.some((element, position) => layoutInputsOf(element) !== referenceLayoutInputs[position]);
     const geometryChanges: string[] = [];
@@ -721,8 +720,13 @@ export function probeLiveness(build: () => JSX.Element): Probe {
 
     if (inputsChanged) { geometryChanges.forEach(key => authoredGeometry.add(key)); }
 
-    textValues(probed).forEach((value, position) => {
-      if (value !== referenceTexts[position]) { texts.add(position); }
+    const sample = valueElements(probed);
+
+    sample.labels.forEach((element, position) => {
+      if (channelValue(element) !== referenceTexts[position]) { texts.add(position); }
+    });
+    sample.images.forEach((element, position) => {
+      if (channelValue(element) !== referenceTextures[position]) { textures.add(position); }
     });
 
     // Same positions on both sides — the shape check above already held.
@@ -807,7 +811,11 @@ export function probeLiveness(build: () => JSX.Element): Probe {
     }
 
     try {
-      press(PROBE_EVENT);
+      const result = press(PROBE_EVENT);
+
+      // Async handlers surface the same missing-player exception as a rejection.
+      // Only synchronous state writes belong to this render pass.
+      if (result instanceof Promise) { void result.catch(() => undefined); }
     } catch {
       // A handler that wanted a world, a player or a form got none. Whatever
       // it set before asking still moved, and that is what the render shows.
@@ -827,8 +835,20 @@ export function probeLiveness(build: () => JSX.Element): Probe {
 
   cleanupComponentTree(BUILD_OWNER);
 
+  // Source proof can add a channel even when the sampled values never change.
+  // Uninstrumented labels retain their existing dynamic marker.
+  const observations = values?.select(texts, textures, liveVisibles);
+
+  labels.forEach((element, ordinal) => {
+    if (!element.props.__valueSource && element.props.__textDynamic === true) { texts.add(ordinal); }
+  });
+  candidates.forEach((element, ordinal) => {
+    if (element.props.liveVisible === true) { liveVisibles.add(ordinal); }
+  });
+  const inferredTextures = images.flatMap((image, ordinal) => textures.has(ordinal) && !liveTexture(image) ? [ordinal] : []);
+
   // A neighbouring text can move through layout reflow without changing its own appearance.
-  const dynamic = new Set(textElements(reference).filter((_element, position) => texts.has(position)));
+  const dynamic = new Set(labels.filter((_element, position) => texts.has(position)));
 
   const styledText = new Set([...moved.values()].filter(change => !SOLVED.has(change.prop)).map(change => change.position));
 
@@ -851,6 +871,8 @@ export function probeLiveness(build: () => JSX.Element): Probe {
   const props = [...moved.values()].sort((a, b) => a.position - b.position || a.prop.localeCompare(b.prop));
 
   return {
+    ...observations && { values: observations },
+    ...inferredTextures.length && { textures: inferredTextures },
     texts: [...texts].sort((a, b) => a - b),
     props,
     variants: variantTables(props, referenceProps, seen, owners),

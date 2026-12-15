@@ -11,6 +11,10 @@ import type { JSX } from '../../jsx';
 import { allocate, type EntryEntry } from './allocate';
 import { COUNT_PREFIX, FLAG_OFF, FLAG_ON, LOOK_PREFIX } from './contract';
 import { debugDiff } from './debug';
+import { formLists } from './lists';
+import { rootOf } from '../index';
+import { transitionRoutes, transitionTag } from '../../components/transition';
+import { ContainerScreenError } from '../../core/types';
 
 /**
  * Showing a screen whose layout is already in the pack.
@@ -129,14 +133,56 @@ export const compiledValuesOf = (tree: JSX.Element, snapshot?: CompiledSnapshot)
   // entry count identical to the one the layout was baked against.
   const vis = snapshot?.vis;
   const looks = snapshot?.looks;
-  const { entries } = allocate(tree, analyze(
+  const { entries, size } = allocate(tree, analyze(
     tree,
     vis?.length ? visiblesAt(tree, vis) : undefined,
     looks?.length ? variantsAt(tree, looks) : undefined,
     snapshot?.texts,
+    snapshot?.textures,
   ));
 
-  return { entries, values: entries.map(entryValue) };
+  const values = entries.map(entryValue);
+  const lists = formLists(tree);
+
+  if (snapshot && lists.length !== (snapshot.lists?.length ?? 0)) {
+    throw new ContainerScreenError('The runtime List count differs from the compiled screen.');
+  }
+
+  if (!lists.length) { return { entries, values }; }
+
+  const result = [...entries];
+  let entry = size;
+
+  const transitions = rootOf(tree)?.props.__transitions;
+  const actions = snapshot?.transitions?.actions ?? (transitions && transitionRoutes(transitions).actions);
+
+  for (const [index, { tag: listTag, rows }] of lists.entries()) {
+    for (const row of rows) {
+      if (snapshot && row.shape !== snapshot.lists?.[index]) {
+        throw new ContainerScreenError('The runtime List row differs from its compiled template.');
+      }
+
+      const action = row.press?.props.__transition;
+      const tag = action === undefined ? listTag : listTag + transitionTag(actions?.indexOf(action) ?? -1);
+      const label = row.label ? textValue(row.label, Number.MAX_SAFE_INTEGER) : '';
+      const texture = row.icon ? textValue(row.icon, Number.MAX_SAFE_INTEGER) : undefined;
+
+      if (typeof texture === 'object') { throw new ContainerScreenError('List icons must be texture paths.'); }
+
+      const metrics = row.label?.props.__textMetrics;
+      const localized = typeof metrics === 'object' && metrics && Reflect.get(metrics, 'isKey') === true;
+
+      result.push({ entry: entry++, element: row.press ?? row.root, ...texture && { texture } });
+
+      if (typeof label === 'string' && !localized) {
+        values.push(tag + label);
+      } else {
+        values.push({ rawtext: [{ text: tag }, typeof label === 'string' ? { translate: label } : label] });
+      }
+    }
+  }
+
+  return { entries: result, values };
 };
 
 /**
@@ -184,9 +230,10 @@ export async function presentCompiledForm(
 
   // Every entry is a button() call, so the collection index a control was
   // compiled with and the selection a press comes back as are the same number.
-  // The value rides the entry's text; no icon is ever set.
-  for (const value of values) {
-    form.button(value);
+  for (const [index, value] of values.entries()) {
+    const texture = entries[index].texture;
+
+    if (texture) { form.button(value, texture); } else { form.button(value); }
   }
 
   if (debug) {

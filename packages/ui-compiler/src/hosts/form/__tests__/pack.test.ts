@@ -8,7 +8,7 @@ import { compileFormScreen } from '../compile';
 import { buildFormPack, type CompiledFormPack } from '../pack';
 
 const action = (): JSX.Element => Screen({ children: Panel({ children: Button({ testId: 'buy', children: Text({ children: 'Buy' }) }) }) });
-const modal = (overflow = false): (() => JSX.Element) => () => Form({ children: Panel({ width: 300, height: 230, children: [
+const modal = (overflow = false): (() => JSX.Element) => () => Form({ children: Panel({ width: 300, height: 210, children: [
   Scroll({ width: 288, height: 180, children: Panel({ width: 280, ...overflow ? { height: 240 } : {}, children: [
     jsx(Toggle, { name: 'enabled', testId: 'enabled' }),
     jsx(Input as unknown as FunctionComponent, { name: 'name', testId: 'name' }),
@@ -80,6 +80,9 @@ describe('an addon-owned form pack', () => {
     expect(pack.support.document).toHaveProperty('core_ui_form_components_slider_body');
     expect(pack.support.document).toHaveProperty('core_ui_shapes_scroll');
     expect(pack.support.document).toHaveProperty('core_ui_shapes_scrollbar');
+    expect(pack.support.document.core_ui_shapes_scroll).toMatchObject({
+      controls: expect.arrayContaining([{ scrolling_view_port: expect.objectContaining({ size: ['100% - 8px', '100%'] }) }]),
+    });
     expect(pack.support.file).toBe('ui/core-ui/support/alpha.json');
   });
 

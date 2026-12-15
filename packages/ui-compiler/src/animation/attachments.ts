@@ -1,8 +1,8 @@
 import type { AnimationCommand, AnimationTrack, AsepriteAnimation, JSX } from '@bedrock-core/ui-runtime';
-import { childElements, isAnimationTrack } from '@bedrock-core/ui-runtime/compile';
+import { childElements, factoryList, isAnimationTrack } from '@bedrock-core/ui-runtime/compile';
 import type { IrNode } from '../nodes/utils/types';
 import { assignPose, type Pose } from './targets';
-import { animationError, validEndpoint, type Attachment, type Endpoint } from './timeline';
+import { animationError, pixelPair, validEndpoint, type Attachment, type Endpoint } from './timeline';
 
 type Driver = NonNullable<AnimationTrack<Endpoint>['playback']>;
 
@@ -114,8 +114,10 @@ export function attachmentsOf(tree: JSX.Element, commands: ReadonlyMap<JSX.Eleme
           const clip = group(playback);
 
           clip.tracks.push({ target, prop: property, step: value.step });
+        } else if (prop === 'color' && Array.isArray(value) && value.length === 4 && value.every(n => Number.isFinite(n) && n >= 0 && n <= 1)) {
+          pose.color = [value[0], value[1], value[2], value[3]];
         } else if (prop === 'uvSize') {
-          if (!validEndpoint('size', value) || typeof value === 'number' || value.length !== 2 || value.some(part => part <= 0)) {
+          if (!pixelPair(value) || value.some(part => part <= 0)) {
             return animationError('uvSize requires a positive pixel pair.');
           }
 
@@ -130,7 +132,9 @@ export function attachmentsOf(tree: JSX.Element, commands: ReadonlyMap<JSX.Eleme
       if (Object.keys(pose).length > 0) { poses.set(target, pose); }
     }
 
-    childElements(element.props.children).forEach(visit);
+    const template = factoryList(element)?.rows[0];
+
+    if (template) { visit(template.root); } else { childElements(element.props.children).forEach(visit); }
   };
 
   visit(tree);

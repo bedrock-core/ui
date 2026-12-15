@@ -4,6 +4,8 @@ import {
 import { SCREEN_DEFINITION, BACKDROP_DEFINITION } from '../../emit';
 import { entryValueBinding } from '../../connectors/form';
 import type { Control, ControlEntry, Document } from '../../jsonui';
+import type { TransitionPlan } from '../../animation/transitions';
+import { transitionFrame, transitionPages } from './transition-stage';
 
 /** Vanilla owns this file and the controls array receiving each addon's bridge. */
 export const MOUNT_FILE = 'ui/server_form.json';
@@ -19,6 +21,7 @@ export interface RoutedFormScreen {
   /** The JSON UI namespace the screen was emitted into: `<addon>_<name>`. */
   readonly namespace: string;
   readonly hasBackdrop: boolean;
+  readonly transitions?: TransitionPlan;
   /** Present for a screen drawn into another pack's: gated on the host's marker entry, not the title. */
   readonly marker?: string;
   /** With `marker`: where the screen sits in the host's frame. Absent, the screen is centred like any other. */
@@ -34,6 +37,8 @@ export interface PlacedDocument {
 export interface FormRouting {
   /** Additive vanilla mount and identical shared properties across addon builds. */
   readonly hook: PlacedDocument;
+  /** Sibling of the vanilla moving content, only present for animated forms. */
+  readonly transitionHook?: PlacedDocument;
   /** The addon's router: selectors and screen cells created only while selected. */
   readonly router: Document;
   /** Pack path the router is written to — the addon's own. */
@@ -109,6 +114,8 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
   const router: Document = { namespace };
   const standalone: Route[] = [];
   const embedded: Route[] = [];
+  const animated: Route[] = [];
+  const plans = new Map<string, string>();
 
   for (const screen of [...screens].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
     if (seen.has(screen.name)) {
@@ -129,11 +136,29 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
 
     if (screen.marker === undefined && titles.has(key)) { throw new ContainerScreenError(`Two screens use form title "${key}".`); }
 
-    if (screen.marker === undefined) { titles.add(key); }
-
     const cell = `${addon}_screen_${screen.name}`;
 
-    (screen.marker === undefined ? standalone : embedded).push({ key, id: screen.name, cell: `${namespace}.${cell}` });
+    if (screen.transitions) {
+      const signature = JSON.stringify(screen.transitions);
+      const prefix = plans.get(signature) ?? 'transition_' + plans.size;
+
+      plans.set(signature, prefix);
+
+      for (const { key: route, page } of transitionPages(router, screen.transitions, prefix, key, namespace + '.' + cell)) {
+        if (titles.has(route)) { throw new ContainerScreenError('Duplicate transition title ' + route); }
+
+        titles.add(route);
+        const id = 'window_' + animated.length;
+
+        router[id + '@' + namespace + '.transition_frame'] = { $transition_page: namespace + '.page_' + id };
+        router['page_' + id] = page;
+        animated.push({ key: route, id, cell: namespace + '.' + id });
+      }
+    } else {
+      if (screen.marker === undefined) { titles.add(key); }
+
+      (screen.marker === undefined ? standalone : embedded).push({ key, id: screen.name, cell: `${namespace}.${cell}` });
+    }
 
     const centred = { anchor_from: 'center', anchor_to: 'center' } as const;
 
@@ -154,12 +179,12 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
                 }],
               },
             },
-        ...screen.marker === undefined ? [{ [`cursor@${namespace}.${addon}_cursor`]: {} }] : [],
+        ...screen.marker === undefined && !screen.transitions ? [{ [`cursor@${namespace}.${addon}_cursor`]: {} }] : [],
       ],
     };
   }
 
-  if (standalone.length > 0) {
+  if (standalone.length > 0 || animated.length > 0) {
     router[`${addon}_cursor`] = { type: 'panel', ...canvas, controls: [{ 'pointer@core_ui_common.gamepad_cursor_button': {} }] };
   }
 
@@ -181,6 +206,30 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
   };
 
   const bridge = `${addon}_compiled_form_bridge`;
+  let transitionHook: PlacedDocument | undefined;
+
+  if (animated.length) {
+    router.transition_frame = transitionFrame();
+    router.transition_selector = selector(animated, addon + '_transition', '#title_text');
+    // The derived server screen inherits its controls. Editing them there shadows the vanilla form host.
+    const target = '@' + namespace + '.transition_selector';
+    const overlay: Control = {
+      type: 'panel', size: ['100%', '100%'], layer: 3,
+      ignored: `(not ($screen_content = '${MOUNT_NAMESPACE}.${MOUNT_TARGET}'))`,
+      factory: { name: 'server_form_factory', control_ids: { long_form: target, custom_form: target } },
+    };
+
+    transitionHook = {
+      file: 'ui/ui_common.json',
+      document: {
+        namespace: 'common',
+        base_screen: { modifications: [{
+          array_name: 'controls', operation: 'insert_back', value: [{ [addon + '_transition_bridge']: overlay }],
+        }] },
+      },
+    };
+  }
+
   const claimed = `(('%.${FORM_COMPILED_HEADER.length}s' * #title_text) = '${FORM_COMPILED_HEADER}')`;
   const vanilla = {
     modifications: [{
@@ -234,6 +283,7 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
         },
       },
     },
+    ...transitionHook && { transitionHook },
     router,
     routerFile: routerFileOf(addon),
   };

@@ -120,6 +120,62 @@ describe('animation props', () => {
     expect(color.reversible).toBeUndefined();
   });
 
+  it('retains parent-relative sizes and signed offsets through native playback and reversal', () => {
+    const motion = Animation.clip({
+      offset: Animation.timing({ from: [0, '-25%'], to: ['12.5%', 0], duration: 0.4 }),
+      size: Animation.timing({ from: ['100%', '100%'], to: [320, 210], duration: 0.4, reversible: true }),
+    }, { autoplay: false });
+    const { document } = compileFormScreen(() => Screen({ children: Panel({ children: [
+      Button({ width: 20, height: 16, onPress: Animation.play(motion) }),
+      Panel({ width: '100%', height: 30, size: motion.size, offset: motion.offset, background: texture }),
+    ] }) }), spec);
+    const drawn = controls(document);
+    const target = drawn.find(control => typeof control.offset === 'string' && typeof control.size === 'string');
+    const size = definition(document, target?.size);
+
+    expect(size).toMatchObject({ anim_type: 'size', from: ['100%', '100%'], to: [320, 210], play_event: buttonPlay });
+    expect(definition(document, size.next)).toMatchObject({ from: [320, 210], to: ['100%', '100%'] });
+    expect(definition(document, target?.offset)).toMatchObject({
+      anim_type: 'offset', from: [0, '-25%'], to: ['12.5%', 0], play_event: buttonPlay,
+    });
+  });
+
+  it('preserves mixed pixel and parent-relative units when sampling a slider', () => {
+    const motion = Animation.clip({
+      size: Animation.timing({ from: ['100%', '100%'], to: [320, 210], duration: 1 }),
+      offset: Animation.timing({ from: ['-25%', -8], to: [0, '10%'], duration: 1 }),
+    }, { from: Animation.value('position'), range: [0, 2] });
+    const { document } = compileFormScreen(() => Form({ children: Panel({ children: [
+      Image({ texture, width: 24, height: 16, size: motion.size, offset: motion.offset }),
+      jsx(() => Slider({ animationId: 'position', name: 'position', min: 0, max: 2, step: 1, defaultValue: 1 }), {}),
+      submit(),
+    ] }) }), spec);
+
+    expect(controls(document)).toContainEqual(expect.objectContaining({
+      size: ['50% + 160px', '50% + 105px'], offset: ['-12.5%', '5% - 4px'],
+    }));
+  });
+
+  it('clamps a negative sampled size without clamping the same displacement', () => {
+    const { step } = Animation.timing({ from: [0, '0%'], to: ['100%', '50%'], easing: 'in_back', duration: 1 });
+    const tracks = timelineOf([{ target: 'box', prop: 'size', step }, { target: 'box', prop: 'offset', step }]);
+    const [size, offset] = tracks.tracks.get('box')!;
+
+    expect(sample(size, 0.5)).toEqual([0, 0]);
+    expect(sample(offset, 0.5)).toEqual([expect.stringMatching(/^-/), expect.stringMatching(/^-/)]);
+  });
+
+  it('rejects invalid layout measures and percentages in texture pixel coordinates', () => {
+    const compile = (props: object) => compileFormScreen(() => Screen({ children: Panel({ children:
+      Image({ texture, width: 16, height: 16, ...props }),
+    }) }), spec);
+
+    expect(() => compile({ size: ['-1%', 1] })).toThrow('invalid size');
+    expect(() => compile({ offset: ['25%%', 0] })).toThrow('invalid offset');
+    expect(() => compile({ uvSize: ['50%', 10] })).toThrow('positive pixel pair');
+    expect(() => compile({ uv: Animation.timing({ from: [0, 0], to: ['50%', 1], duration: 1 }) })).toThrow('invalid timing');
+  });
+
   it('moves an image texture window independently of the layout', () => {
     const pan = Animation.clip({
       uv: Animation.timing({ from: [0, 0], to: [24, 0], duration: 0.5, easing: 'out_cubic', reversible: true }),

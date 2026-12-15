@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const runtime = path.dirname(fileURLToPath(import.meta.resolve('@bedrock-core/ui-runtime')));
-const hookNames = ['useEffect', 'useRef', 'useState', 'useReducer', 'useContext', 'usePlayer', 'useEvent', 'useExit', 'useObservable', 'useComposed', 'useMechanism', 'useRenderOwner', 'useCompiledData'];
+const hookNames = ['useEffect', 'useRef', 'useState', 'useClientState', 'useReducer', 'useContext', 'usePlayer', 'useEvent', 'useExit', 'useObservable', 'useComposed', 'useMechanism', 'useRenderOwner', 'useCompiledData'];
 const entrypoints = new Set(['', 'index', 'hooks', 'hooks/index', ...hookNames.map(name => 'hooks/' + name)].map(file => path.resolve(runtime, file)));
 const modules = new Set(['@bedrock-core/ui', '@bedrock-core/ui-runtime', '@bedrock-core/ui/navigation', '@bedrock-core/navigation', '@bedrock-core/i18n']);
 const expressions = new Set(['TSAsExpression', 'TSTypeAssertion', 'TSNonNullExpression', 'ChainExpression', 'TSSatisfiesExpression']);
@@ -94,7 +94,7 @@ function stable(variable, source, filename) {
   if (initial?.type === 'Literal' && (initial.value === null || typeof initial.value !== 'object')) { return true; }
 
   return declaration.id.type === 'Identifier' && initial?.type === 'CallExpression'
-    && ['useRef', 'useRenderOwner'].includes(importedHook(source, filename, initial.callee));
+    && ['useRef', 'useClientState', 'useRenderOwner'].includes(importedHook(source, filename, initial.callee));
 }
 
 function typeReference(reference) {

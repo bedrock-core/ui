@@ -1,4 +1,7 @@
 export type { TestProps, TestRole } from './testing';
+export { Transition } from './components/transition';
+export type { ScreenMotion, ScreenTransitions, SlideDirection, TransitionAction, TransitionSelection } from './components/transition';
+export { staticPresentationTitle, transitionScreen, waitForTransition } from './core/render/transitions';
 export type { ClientAction } from './core/client-action';
 export { version as UI_VERSION } from '../package.json';
 
@@ -131,7 +134,10 @@ export {
   useReducer,
   useRef,
   useState,
+  useClientState,
 } from './hooks';
+export type { ClientColor, ClientSetter, ClientStateValue } from './hooks';
+export { CANONICAL_SCREEN } from '@bedrock-core/flexbox';
 export type { Compose, Composed, ObservableLike } from './hooks';
 
 // Error classes, caught with `instanceof`.
@@ -203,7 +209,7 @@ export type {
   JSX,
 } from './jsx';
 
-export { TranslationContext, useTranslation, useTranslationResolver } from './data/Translation';
+export { registerScreenTranslations, TranslationContext, useTranslation, useTranslationResolver } from './data/Translation';
 export type { DisplayText, TranslationResolver } from '@bedrock-core/i18n';
 
 // The glyph table a server measures with before it sends a string: the same one

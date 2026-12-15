@@ -1,10 +1,13 @@
-import type { AnimationEasing, FlipbookOptions } from '@bedrock-core/ui-runtime';
+import type { AnimationEasing, AnimationVector, FlexSize, FlipbookOptions } from '@bedrock-core/ui-runtime';
 import { ContainerScreenError, type AnimationEndpoint, type AnimationStep } from '@bedrock-core/ui-runtime/compile';
+import type { Measure } from '../jsonui';
+import { percent, relativeMeasure } from '../nativeLayout';
 import { easingOf } from './easing';
 import { flipbookFrame, validFlipbook } from './flipbook';
 
 export type Property = 'alpha' | 'offset' | 'size' | 'color' | 'uv' | 'clip';
 export type Endpoint = AnimationEndpoint;
+export type Sample = Endpoint | readonly [Measure, Measure];
 export interface Attachment {
   readonly target: string;
   readonly prop: Property | 'frame';
@@ -41,12 +44,23 @@ const unit = (value: unknown): boolean => typeof value === 'number' && Number.is
 const vector = (value: unknown, dimensions: number): value is readonly number[] =>
   Array.isArray(value) && value.length === dimensions && value.every(Number.isFinite);
 
+export const pixelPair = (value: unknown): value is AnimationVector => vector(value, 2);
+
+function dimension(value: unknown, signed: boolean): boolean {
+  if (typeof value === 'number') { return Number.isFinite(value) && (signed || value >= 0); }
+
+  if (typeof value !== 'string') { return false; }
+
+  return percent(signed && value.startsWith('-') ? value.slice(1) : value) && Number.isFinite(Number.parseFloat(value));
+}
+
 export function validEndpoint(prop: Property, value: unknown): value is Endpoint {
   switch (prop) {
     case 'alpha': case 'clip': return unit(value);
     case 'color': return vector(value, 3) && value.every(unit);
-    case 'size': return vector(value, 2) && value.every(component => component >= 0);
-    case 'offset': case 'uv': return vector(value, 2);
+    case 'size': case 'offset': return Array.isArray(value) && value.length === 2
+      && dimension(value[0], prop === 'offset') && dimension(value[1], prop === 'offset');
+    case 'uv': return pixelPair(value);
   }
 }
 
@@ -123,7 +137,7 @@ export function timelineOf(attachments: readonly Attachment[]): Timeline {
   return { duration, tracks };
 }
 
-export function sample(track: Track, time: number): Endpoint {
+export function sample(track: Track, time: number): Sample {
   let value = track.segments[0].from;
 
   for (const step of track.segments) {
@@ -158,10 +172,25 @@ export function sample(track: Track, time: number): Endpoint {
     if (typeof from === 'number' && typeof to === 'number') { return lerp(from, to); }
 
     if (typeof from !== 'number' && typeof to !== 'number') {
-      const x = lerp(from[0], to[0]);
-      const y = lerp(from[1], to[1]);
+      if (from.length === 3 && to.length === 3) {
+        return [lerp(from[0], to[0]), lerp(from[1], to[1]), lerp(from[2], to[2])];
+      }
 
-      return from.length === 3 && to.length === 3 ? [x, y, lerp(from[2], to[2])] : [x, y];
+      const axis = (start: FlexSize, end: FlexSize): Measure => {
+        if (typeof start === 'number' && typeof end === 'number') { return lerp(start, end); }
+
+        const a = typeof start === 'string' ? Number.parseFloat(start) / 100 : 0;
+        const b = typeof end === 'string' ? Number.parseFloat(end) / 100 : 0;
+        const rate = a + (b - a) * fraction;
+        const pixels = (typeof start === 'number' ? start * (1 - fraction) : 0) + (typeof end === 'number' ? end * fraction : 0);
+
+        // Overshoot can take a size below zero even when both endpoints are valid.
+        if (track.property === 'size' && rate <= 0 && pixels <= 0) { return 0; }
+
+        return relativeMeasure(rate, pixels);
+      };
+
+      return [axis(from[0], to[0]), axis(from[1], to[1])];
     }
   }
 

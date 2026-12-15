@@ -59,6 +59,8 @@ export interface Theme {
         background: string;
         back: string; backHover: string; backPressed: string;
         close: string; closeHover: string; closePressed: string;
+        maximize: string; maximizeHover: string;
+        minimize: string; minimizeHover: string;
       };
     };
     /** Icon menu row — the list/guide-index row face, shared by every browse screen. */
@@ -238,7 +240,7 @@ const oreTheme: Theme = {
     header: {
       padding: 4,
       gap: 4,
-      iconSize: 15,
+      iconSize: 16,
       // `color` is the § code a literal takes; `colorRgb` the same black for a
       // localized key, which no code can colour.
       textStyle: { font: 'minecraftTen', scale: 1.2, color: '§0', colorRgb: [0, 0, 0], separator: '§8' },
@@ -250,6 +252,10 @@ const oreTheme: Theme = {
         close: `${BASE}/button/close/background`,
         closeHover: `${BASE}/button/close/background_hover`,
         closePressed: `${BASE}/button/close/background_pressed`,
+        maximize: `${BASE}/button/maximize/background`,
+        maximizeHover: `${BASE}/button/maximize/background_hover`,
+        minimize: `${BASE}/button/minimize/background`,
+        minimizeHover: `${BASE}/button/minimize/background_hover`,
       },
     },
     menuRow: {

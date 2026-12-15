@@ -1,0 +1,33 @@
+{
+  "format_version": 3,
+  "header": {
+    "name": "Lodge BP",
+    "description": "Field menu",
+    "uuid": "abcad881-e15a-5c16-b21d-ba1c48a9d25e",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.ts",
+      "uuid": "564ba1cb-3bbe-597f-8ae4-bcb6f9c65d75"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "a08c0e48-4fb8-565c-8b3b-3bb9bcaa7a81",
+      "version": "1.0.0"
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "2.3.0"
+    }
+  ],
+  "namespace": "lodge"
+}

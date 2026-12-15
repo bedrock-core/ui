@@ -71,12 +71,12 @@ describe('computeLayout — main scroll only (no <Scroll>)', () => {
     expect(tree.props.region).toBe(0);
   });
 
-  it('main extent grows with content taller than the viewport', () => {
+  it('shrinks flexible rows to the screen height before measuring the main extent', () => {
     const tall = column(320, Array.from({ length: 10 }, () => panel(50, 40)));
 
     computeLayout(tall);
 
-    expect(scrolls(tall)[0].extent).toBe(400); // 10 × 40 > 210
+    expect(scrolls(tall)[0].extent).toBe(210);
   });
 });
 

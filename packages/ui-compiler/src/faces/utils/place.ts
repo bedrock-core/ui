@@ -28,6 +28,8 @@ export const offsetOf = (rect: Rect): [number, number] => [rect.x, rect.y];
  */
 export const placed = (box: Box): Record<string, unknown> => ({
   size: box.native?.size ?? sizeOf(box.rect),
+  ...box.native?.min_size === undefined ? {} : { min_size: box.native.min_size },
+  ...box.native?.max_size === undefined ? {} : { max_size: box.native.max_size },
   offset: box.native?.offset ?? offsetOf(box.rect),
   ...box.native?.anchor === undefined
     ? topLeft

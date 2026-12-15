@@ -6,6 +6,7 @@ import { Toggle } from '../../../components/Toggle';
 import { Slider } from '../../../components/Slider';
 import { Dropdown } from '../../../components/Dropdown';
 import { Input } from '../../../components/Input';
+import { Image } from '../../../components/Image';
 import { Select } from '../../../components/Select';
 import { Form } from '../../../components/Form';
 import { Option } from '../../../components';
@@ -80,6 +81,18 @@ describe('presenting a compiled modal', () => {
     await presentCompiledModal(player, tree, config!, TITLE);
 
     expect(__lastModalForm()?.rows).toEqual([{ kind: 'label', label: '§r1234' }]);
+  });
+
+  it('writes inferred texture rows before the next field on a fresh render', async () => {
+    const tree = build(() => Form({ children: [
+      Image({ texture: 'textures/ui/fixed', width: 16, height: 16 }),
+      Image({ texture: 'textures/ui/current', width: 16, height: 16 }),
+      lowerField(Toggle, { name: 'sound', defaultValue: true }),
+      Form.Button({ type: 'submit', label: 'Save' }),
+    ] }));
+
+    await presentCompiledModal(player, tree, findModalConfig(tree)!, TITLE, { texts: [], textures: [1], vis: [], shape: '' });
+    expect(__lastModalForm()?.rows).toMatchObject([{ kind: 'label', label: 'textures/ui/current' }, { kind: 'toggle' }]);
   });
 
   it('sends every field bare, since the pack already draws the label', async () => {

@@ -1,7 +1,7 @@
 import { BUTTON_TYPE, isNamedClientButton } from '../../components/Button';
 import { EMBED_SLOT_TYPE } from '../../components/Embed';
 import { EXPECT_SLOT_TYPE, expectedHost } from '../../components/Expect';
-import { LIST_SLOT_TYPE } from '../../components/List';
+import { FACTORY_LIST_TYPE, LIST_SLOT_TYPE } from '../../components/List';
 import { MODAL_FORM_BUTTON_SLOT_TYPE } from '../../components/Form';
 import { SCROLL_SLOT_TYPE } from '../../components/Scroll';
 import { SWAP_SLOT_TYPE } from '../../components/Swap';
@@ -199,12 +199,14 @@ const RULES: readonly Rule[] = [
  * @param host - The host it belongs to, from `hostFor`.
  * @throws ContainerScreenError, ModalFormError or ScreenRootError, naming the control and the fix.
  */
-export function validate(tree: JSX.Element, host: HostContract, frozen: boolean): void {
-  // Whatever the host demands of the root itself: a chest screen names the
-  // entity it opens from and fits a fixed canvas, a form asks nothing.
+export function validate(tree: JSX.Element, host: HostContract, frozen: boolean): JSX.Element[] {
   host.check?.(tree);
 
-  walk(tree, { insideRoot: false, insideButton: false, insideScroll: false }, host, frozen);
+  const lists: JSX.Element[] = [];
+
+  walk(tree, { insideRoot: false, insideButton: false, insideScroll: false }, host, frozen, lists);
+
+  return lists;
 }
 
 function walk(
@@ -212,8 +214,17 @@ function walk(
   scope: Scope,
   host: HostContract,
   frozen: boolean,
+  lists: JSX.Element[],
 ): void {
   const { type } = node;
+
+  if (type === FACTORY_LIST_TYPE) {
+    if (!frozen || host.id !== 'form-action' || scope.insideButton) {
+      throw new ContainerScreenError('A runtime List requires a compiled action screen and cannot be inside a button.');
+    }
+
+    lists.push(node);
+  }
 
   if (typeof type === 'string') {
     // Placement first: a root below the root is refused as a root, not as a
@@ -246,6 +257,6 @@ function walk(
   };
 
   for (const child of childElements(node.props.children)) {
-    walk(child, inner, host, frozen);
+    walk(child, inner, host, frozen, lists);
   }
 }

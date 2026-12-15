@@ -1,7 +1,7 @@
 import { SWAP_LOOK_SLOT_TYPE, SWAP_SLOT_TYPE, type SwapState } from '@bedrock-core/ui-runtime/compile';
-import { CONTENT_LAYER, FULL, type SwapLooks, swap, topLeft } from '../../faces';
+import { CONTENT_LAYER, FULL, placed, type SwapLooks, swap, topLeft } from '../../faces';
 import type { Control, ControlEntry } from '../../jsonui';
-import { layerOf, num, sizeOf, str, visibilityOf } from '../utils/shared';
+import { boxOf, layerOf, num, sizeOf, str, visibilityOf } from '../utils/shared';
 import type { FaceEmit, IrNode, NodeBase, NodeDefinition } from '../utils/types';
 
 /**
@@ -60,6 +60,7 @@ export interface SwapNode extends NodeBase {
   group?: string;
   /** Which member of the group this is, when only one may be on. */
   index?: number;
+  defaultIndex?: number;
   /** Whether turning this one on turns the rest of its group off. */
   exclusive: boolean;
   /** Which state the screen opens in. */
@@ -228,9 +229,8 @@ export const swapDefinition: NodeDefinition<SwapNode> = {
       },
       looksOf(node, ctx),
       {
-        size: node.inputFill === true ? FULL : sizeOf(node.rect),
-        offset: node.inputFill === true ? [0, 0] : [node.rect.x, node.rect.y], ...topLeft,
-        ...layerOf(node), ...visibilityOf(node), ...node.enabled === false ? { enabled: false } : {},
+        ...placed(boxOf(node)),
+        ...node.inputFill === true ? { size: FULL, offset: [0, 0], ...topLeft } : {}, ...node.enabled === false ? { enabled: false } : {},
       },
     );
 
@@ -238,6 +238,7 @@ export const swapDefinition: NodeDefinition<SwapNode> = {
       delete control.toggle_group_default_selected;
       control.toggle_default_state = false;
     }
+    if (node.defaultIndex !== undefined) { control.toggle_group_default_selected = node.defaultIndex; }
 
     if (node.hug === true || node.caption !== undefined || node.inputs !== undefined) {
       const input: ControlEntry = node.inputs === undefined
@@ -251,8 +252,8 @@ export const swapDefinition: NodeDefinition<SwapNode> = {
 
       return {
         [node.name]: {
-          type: 'panel', size: node.hug === true ? ['100%cm', '100%cm'] : sizeOf(node.rect), offset: [node.rect.x, node.rect.y],
-          ...topLeft, ...layerOf(node), ...visibilityOf(node),
+          type: 'panel', ...placed(boxOf(node)),
+          ...node.hug === true ? { size: ['100%cm', '100%cm'] } : {},
           controls: [
             ...(node.caption ?? []).map(child => Object.fromEntries(
               Object.entries(ctx.emitNode(child)).map(([name, caption]) => [name, { ...caption, layer: CONTENT_LAYER }]),
@@ -271,7 +272,7 @@ export const swapDefinition: NodeDefinition<SwapNode> = {
     if (node.carriedVisible !== undefined) {
       const { visible: _visible, ...shown } = input;
 
-      return { [node.name]: { type: 'panel', size: control.size, offset: control.offset, ...topLeft,
+      return { [node.name]: { type: 'panel', size: control.size, offset: control.offset, anchor_from: control.anchor_from, anchor_to: control.anchor_to,
         ...layerOf(node), ...visibilityOf(node), controls: [{ [swapControlName(ctx.ns, node.id)]: {
           ...shown, size: FULL, offset: [0, 0],
         } }],

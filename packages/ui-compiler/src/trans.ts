@@ -1,5 +1,38 @@
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { BUTTON_TYPE, childElements, type ComposedRecord, ContainerScreenError, isElement, isTextElementType, SWAP_SLOT_TYPE } from '@bedrock-core/ui-runtime/compile';
+import { placed, topLeft } from './faces';
+import type { Control, ControlEntry } from './jsonui';
+import type { PanelNode } from './ir';
+import { boxOf } from './nodes/utils/shared';
+import type { FaceEmit } from './nodes/utils/types';
+
+/** Clip each composition to its width range. The tallest remaining outer panel sets the paragraph height. */
+export function transFace(node: PanelNode, widths: NonNullable<ComposedRecord['widths']>, ctx: FaceEmit): ControlEntry {
+  let first = 0;
+  const controls = widths.map(({ width, count }, index): ControlEntry => {
+    const lines = node.children.slice(first, first + count);
+
+    first += count;
+    const pitch = lines[0]?.rect.height ?? 0;
+    const height = count * pitch;
+    const next = widths[index + 1];
+    const clipped = (size: string | number, children: ControlEntry[]): Control => ({
+      type: 'panel', ...topLeft, size: ['100%', size], min_size: [0, 0], max_size: ['100%', height],
+      clips_children: true, controls: children,
+    });
+    const rows = lines.map((line, at) => ctx.emitNode({ ...line,
+      rect: { ...line.rect, y: at * pitch }, native: { ...line.native, size: ['100%', pitch], offset: [0, at * pitch] },
+    }));
+    // Both edges switch within a sixteenth of a UI pixel. %x reads the column's actual width.
+    const slope = 16 * height;
+    const above = `${100 * slope}%x - ${width * slope - height}px`;
+    const below = next ? `-${100 * slope}%x + ${next.width * slope}px` : height;
+
+    return { [`wrap_${index}`]: clipped(below, index === 0 ? rows : [{ lines: clipped(above, rows) }]) };
+  });
+
+  return { [node.name]: { type: 'panel', ...placed(boxOf(node)), size: [node.native?.size?.[0] ?? node.rect.width, '100%cm'], controls } };
+}
 
 /**
  * What the compiler reads off a `<Trans>` once it is built.
@@ -25,8 +58,7 @@ const eachTrans = (node: unknown, visit: (element: JSX.Element, record: Composed
   const record = node.props.__trans;
 
   if (typeof record === 'object' && record !== null) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only <Trans> writes this prop, and it writes a record
-    visit(node, record as ComposedRecord);
+    visit(node, record);
 
     return;
   }

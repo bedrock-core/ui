@@ -5,12 +5,13 @@ import {
 import type { TextStyle } from '../../faces';
 import type { ControlEntry } from '../../jsonui';
 import { collectKind } from '../../nodes';
-import { type ButtonNode, type FacedNode, faceSignature, lookOf, pressAddress } from '../../nodes/primitives/button';
+import { type ButtonNode, type FacedNode, faceSignature, lookOf, pressAddress, pressSizeOf } from '../../nodes/primitives/button';
 import type { GridNode } from '../../nodes/primitives/grid';
 import { faceId } from '../../nodes/utils/shared';
 import type { SlotNode } from '../../nodes/primitives/slot';
 import { runOf, type TextNode, textSignature } from '../../nodes/primitives/text';
 import type { Emit, HostEmit, IrNode } from '../../nodes/utils/types';
+import { bindClientValue } from '../../client-values';
 
 /**
  * How the chest draws the sockets whose mechanism is its own.
@@ -47,6 +48,7 @@ const facesFor = (faced: FacedNode, ctx: Emit): { id: string; rest: string; hove
  */
 const pressKey = (node: ButtonNode): string =>
   (node.looks === undefined ? faceId('button', faceSignature(lookOf(node))) : `looks:${node.name}`)
+  + (node.native?.size?.some(value => typeof value === 'string') ? ':fluid' : '')
   + (node.hitSlop === undefined ? '' : `:hit:${String(node.hitSlop)}`);
 
 /**
@@ -124,7 +126,7 @@ export const CHEST_EMIT: HostEmit = {
         Object.assign(document, pressDefs({
           definition,
           ...node.hitSlop === undefined ? {} : { hitSlop: node.hitSlop },
-          size: [node.rect.width, node.rect.height],
+          size: pressSizeOf(node),
           ...facesFor(lookOf(node), ctx),
           ...node.looks === undefined
             ? {}
@@ -142,7 +144,11 @@ export const CHEST_EMIT: HostEmit = {
         const definition = `${TEXT_DEF.text}_${ctx.textNames.size + 1}`;
 
         ctx.textNames.set(signature, definition);
-        document[definition] = textDef(styleOf(node), ctx.collection);
+        const label = textDef(styleOf(node), ctx.collection);
+
+        if (node.clientValues) { bindClientValue(label, node.clientValues); }
+
+        document[definition] = label;
       }
     }
   },

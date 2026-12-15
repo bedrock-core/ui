@@ -63,6 +63,11 @@ test('packed UI libraries preserve public files and expose typed hook linting to
   const flexbox = JSON.parse(readFileSync(path.join(repository, 'packages/flexbox/package.json'), 'utf8'));
 
   assert.equal(compiler.manifest.dependencies['@bedrock-core/flexbox'], flexbox.version);
+  const plugin = compiler.manifest.exports['.'].import;
+  assert.match(plugin, /\.js$/);
+  assert.ok(compiler.entries.includes('package/' + plugin.replace(/^\.\//, '')));
+  assert.ok(compiler.entries.includes('package/dist/builder/environment.js'));
+  assert.ok(compiler.entries.includes('package/dist/builder/transforms/index.js'));
   execFileSync('tar', ['-xzf', archive, '-C', directory]);
 
   const consumer = path.join(directory, 'consumer');

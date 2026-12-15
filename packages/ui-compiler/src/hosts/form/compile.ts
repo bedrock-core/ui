@@ -1,12 +1,15 @@
 import type { FunctionComponent } from '@bedrock-core/ui-runtime';
 import {
-  allocateForm, allocateModal, analyze, textChannelsAt, buildScreenOnce, collectFormButtons, type CompiledSnapshot, concreteRoots,
+  allocateForm, allocateModal, analyze, valueChannelsAt, buildScreenOnce, collectFormButtons, type CompiledSnapshot, concreteRoots,
   ContainerScreenError, embedMarker, embedPlacementOf, type EmbedPlacement, FORM_COLLECTION, formTitleFor, hostFor, probeLiveness, shapeOf,
-  variantsAt, visiblesAt, compileDataOf, type EntryEntry, type ModalRow,
+  variantsAt, visiblesAt, compileDataOf, formLists, type EntryEntry, type ModalRow,
 } from '@bedrock-core/ui-runtime/compile';
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { checkLiveness } from '../../compile';
-import { compileClientBehavior, hasClientBehavior } from '../../client-actions';
+import { hasClientBehavior, prepareClientBehavior } from '../../client-actions';
+import { prepareClientValues } from '../../client-values';
+import { rootOf } from '@bedrock-core/ui-runtime/compile';
+import { transitionPlan, type TransitionPlan } from '../../animation/transitions';
 import { staticTable, wantsStatic, type StaticScreen } from '../../static';
 import { BACKDROP_DEFINITION, type FaceDocument, faceOf, facesNamespaceOf } from '../../face';
 import { fill } from '../../fill';
@@ -78,6 +81,7 @@ export interface CompiledFormScreen {
    * and baked strings `debug` diffs a render against.
    */
   snapshot: CompiledSnapshot;
+  transitions?: TransitionPlan;
   hasBackdrop: boolean;
   /** The strings the text this screen composed per language adds to each language, by key. */
   lang: ScreenLang;
@@ -164,7 +168,7 @@ const formRoot = (tree: ReturnType<typeof buildScreenOnce>): ReturnType<typeof b
  * @param spec - The screen's name and the addon namespace it is emitted under.
  * @throws ContainerScreenError when the spec or the tree breaks the form's rules.
  */
-export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpec): CompiledFormScreen {
+export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpec, initialTree?: JSX.Element): CompiledFormScreen {
   for (const part of [spec.namespace, spec.name]) {
     if (!NAME.test(part)) {
       throw new ContainerScreenError(
@@ -181,9 +185,9 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
   // `visible`: the form has a carrier for it, so a probe that moved one is a
   // finding rather than an error.
   const probe = probeLiveness(() => buildScreenOnce(Screen));
-  const tree = buildScreenOnce(Screen);
+  const tree = initialTree ?? buildScreenOnce(Screen);
 
-  textChannelsAt(tree, probe.texts);
+  valueChannelsAt(tree, probe.texts, probe.textures);
   const visibles = visiblesAt(tree, probe.liveVisibles);
   const host = hostFor(tree);
 
@@ -204,7 +208,7 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
   const analysis = analyze(tree, visibles, looks);
 
   checkLiveness(probe, spec.name, {
-    carriedVisible: true,
+    form: true,
     carriedLooks: carriedPositions(looks.values()),
     tree,
   });
@@ -225,7 +229,10 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
   // A screen with nothing live is shown from a table rather than from a
   // component. A modal is never one: its fields are the engine's, built per
   // present, so there is always something for the runtime to do.
-  const read = modal ? { reason: 'a modal builds its fields per present' } : staticTable(entries, spec.namespace);
+  const lists = formLists(tree);
+  const read = modal
+    ? { reason: 'a modal builds its fields per present' }
+    : lists.length ? { reason: 'a runtime List builds its rows per present' } : staticTable(entries, spec.namespace);
   const table = 'reason' in read ? undefined : read;
 
   checkTrans(tree, spec.name);
@@ -255,9 +262,16 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
     faces: facesNamespaceOf(spec.namespace),
     collection: modal ? MODAL_COLLECTION : FORM_COLLECTION,
   });
-  const face = faceOf(ir);
+  const values = prepareClientValues(namespace, clientNodes, ir.root);
+  const motion = rootOf(tree)?.props.__transitions;
+  const transitions = motion && transitionPlan(motion, spec.namespace);
+
+  if (transitions && embedded) { throw new ContainerScreenError('Only standalone forms can own screen transitions.'); }
+
+  const decorate = prepareClientBehavior(tree, clientNodes, ir, values, spec.readTextureMetadata, transitions);
+  const face = faceOf(ir, values);
   const title = formTitleFor(namespace);
-  const document = fill(face, FORM_EMIT, title, document => compileClientBehavior(tree, clientNodes, document, spec.readTextureMetadata));
+  const document = fill(face, FORM_EMIT, title, decorate);
 
   return {
     name: spec.name,
@@ -265,6 +279,7 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
     addon: spec.namespace,
     namespace,
     title,
+    ...transitions && { transitions },
     ...embedded === undefined ? {} : { marker: embedMarker(spec.namespace, embedded.name), embed: embedded },
     document,
     ...testing === undefined ? {} : { testMetadata: testing.finish(tree, document, `${spec.namespace}:${spec.name}`, host.id) },
@@ -273,10 +288,13 @@ export function compileFormScreen(Screen: FunctionComponent, spec: FormScreenSpe
     faces: face.faces,
     entries,
     snapshot: {
+      ...transitions && { transitions: transitions.routes },
       ...compileDataOf(tree) === undefined ? {} : { data: compileDataOf(tree) },
       // Carrier-aware: the bool channels are in the fingerprint, so a runtime
       // whose visibles do not match the bake diffs loudly in `debug`.
       texts: probe.texts,
+      ...lists.length && { lists: lists.map(list => list.rows[0].shape) },
+      ...probe.textures?.length && { textures: probe.textures },
       shape: shapeOf(tree, analysis),
       vis: probe.liveVisibles,
       // The looks each element takes, so a screen rendered at runtime writes

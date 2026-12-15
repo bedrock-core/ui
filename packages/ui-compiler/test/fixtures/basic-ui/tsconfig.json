@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "jsxImportSource": "@bedrock-core/ui-runtime",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "paths": { "@minecraft/server": ["./node_modules/@minecraft/server", "../../node_modules/@minecraft/server"] }
+  },
+  "include": [
+    "packs"
+  ]
+}

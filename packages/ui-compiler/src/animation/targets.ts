@@ -1,8 +1,8 @@
 import type { ControlIndex } from '../control-index';
 import { FULL, topLeft } from '../faces';
-import type { AnimationReference, Control, ControlEntry } from '../jsonui';
+import type { AnimationReference, Control, ControlEntry, Measure } from '../jsonui';
 import type { IrNode } from '../nodes/utils/types';
-import { animationError, sample, type Endpoint, type Property, type Track } from './timeline';
+import { animationError, pixelPair, sample, type Property, type Sample, type Track } from './timeline';
 
 export const zero: [number, number] = [0, 0];
 
@@ -16,21 +16,23 @@ export function controlOf(entry: ControlEntry): [string, Control] {
 
 export interface Pose {
   alpha?: number | AnimationReference;
-  offset?: [number, number] | AnimationReference;
-  size?: [number, number] | AnimationReference;
-  color?: [number, number, number] | AnimationReference;
+  offset?: [Measure, Measure] | AnimationReference;
+  size?: [Measure, Measure] | AnimationReference;
+  color?: Exclude<Control['color'], '#color'>;
   uv?: NonNullable<Control['uv']>;
   uvSize?: [number, number];
   clip?: number | AnimationReference;
   clipDirection?: NonNullable<Control['clip_direction']>;
 }
 
-export function assignPose(pose: Pose, property: Property, value: Endpoint): void {
+export function assignPose(pose: Pose, property: Property, value: Sample): void {
   if ((property === 'alpha' || property === 'clip') && typeof value === 'number') {
     pose[property] = value;
   } else if (property === 'color' && typeof value !== 'number' && value.length === 3) {
     pose.color = [...value];
-  } else if (property !== 'alpha' && property !== 'color' && property !== 'clip' && typeof value !== 'number' && value.length === 2) {
+  } else if (property === 'uv' && pixelPair(value)) {
+    pose.uv = [...value];
+  } else if ((property === 'offset' || property === 'size') && typeof value !== 'number' && value.length === 2) {
     pose[property] = [...value];
   }
 }

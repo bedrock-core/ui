@@ -10,7 +10,7 @@ import type {
 } from './common';
 import { Controller } from './controller';
 import { copyData } from './definitions';
-import { baseBodies, isNativePlan } from './plan';
+import { baseBodies, isNativePlan, isReadingPlan } from './plan';
 import { RootContent } from './view';
 import { createModel, leaf } from './state';
 import { ensureNavigationLifecycle } from '../runtime/lifecycle';
@@ -94,7 +94,7 @@ export function createStaticNavigation<Root extends AnyStaticNavigator>(
 
     const compiled = useCompiledData(dataKey);
 
-    if (compiled !== undefined && !isNativePlan(compiled)) { throw new Error('Invalid compiled navigation data. Rebuild this screen.'); }
+    if (compiled !== undefined && !isNativePlan(compiled) && !isReadingPlan(compiled)) { throw new Error('Invalid compiled navigation data. Rebuild this screen.'); }
 
     const registry = props.ref === undefined ? undefined : registries.get(props.ref);
 

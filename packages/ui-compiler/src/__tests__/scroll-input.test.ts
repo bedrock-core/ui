@@ -21,6 +21,24 @@ const dropdown = (): JSX.Element => Form({ children: Panel({ width: 200, height:
 ] }) });
 
 describe('compiled native scroll input', () => {
+  it('keeps the full content width with a draggable overlay track at the right edge', () => {
+    const overlay = () => Screen({ children: Panel({ children: Scroll({
+      width: 85, height: 60, scrollbar: 'overlay', children: Panel({ width: '100%', height: 120 }),
+    }) }) });
+    const compiled = compileFormScreen(overlay, { namespace: 'alpha', name: 'overlay' });
+    const { documents } = buildUiPack([compiled], 'alpha');
+    const support = documents.find(entry => entry.document.namespace === 'alpha__ui_support')!.document;
+
+    expect(compiled.document.scroll_1_content).toMatchObject({ size: [85, 120] });
+    expect(support.core_ui_shapes_scroll_overlay).toMatchObject({
+      controls: expect.arrayContaining([{ scrolling_view_port: expect.objectContaining({ size: ['100%', '100%'], clips_children: true }) }]),
+    });
+    expect(support.core_ui_shapes_scrollbar_overlay).toMatchObject({
+      size: [3, '100%'], anchor_to: 'right_middle',
+      controls: [{ track: { size: [3, '100%'] } }, { box: { size: [3, '20%'], draggable: 'vertical' } }],
+    });
+  });
+
   it.each([
     { host: 'form', source: (): ReturnType<typeof compileFormScreen> => compileFormScreen(form, { namespace: 'alpha', name: 'form' }) },
     { host: 'container', source: (): ReturnType<typeof compileScreen> => compileScreen(container, { namespace: 'alpha', name: 'container' }) },
