@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { readPackProfiles } from './resource-pack-policy.mjs';
 import { comparePackContents } from './pack-verification.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,14 +80,11 @@ if (deploy.code !== 0) {
 
 // ---- 3. the pack the game will load is the pack just built ----------------
 
-const config = JSON.parse(fs.readFileSync(path.join(packRoot, 'config.json'), 'utf-8'));
-const packRequire = createRequire(path.join(packRoot, 'package.json'));
-
-packRequire('./.pnp.cjs').setup();
-const { resolveExportPaths } = packRequire('@bedrock-core/builder/export');
-const built = resolveExportPaths(packRoot, config.packs, config.bedrockCore.profiles.build.export).resourcePack;
+const profiles = await readPackProfiles(packRoot);
+const destination = profile => path.resolve(packRoot, profiles[profile].packs.resourcePack.output);
+const built = destination('build');
 const packName = path.basename(built);
-const deployed = resolveExportPaths(packRoot, config.packs, config.bedrockCore.profiles.default.export).resourcePack;
+const deployed = destination('default');
 
 if (!fs.existsSync(deployed)) {
   fail(`no deployed "${packName}" under ${path.dirname(deployed)}`);

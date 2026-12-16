@@ -19,7 +19,7 @@ export const uiModuleEnvironment = {
     return [name, fileURLToPath(import.meta.resolve(target))];
   })),
   aliases: {
-    '@minecraft/server': fileURLToPath(import.meta.resolve('@bedrock-core/ui-runtime/test/server')),
+    '@minecraft/server': fileURLToPath(new URL('./server.ts', source)),
     '@minecraft/server-ui': fileURLToPath(new URL('./server-ui.ts', source)),
   },
 };

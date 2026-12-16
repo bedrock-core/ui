@@ -339,13 +339,14 @@ test('loads the UI plugin alone in a resource-only project', async (t) => {
   await writeFile(join(rp, 'manifest.json'), JSON.stringify({ ...manifest, namespace: 'basic_ui' }));
   await rm(join(rp, 'ui/menu.screen.tsx'));
   await writeFile(join(root, 'ui.mts'), [
-    'export default {',
-    '  // A resource pack can build UI without a behavior pack.',
+    'import { defineConfig } from "@bedrock-core/builder";',
+    'import { ui } from "@bedrock-core/ui-compiler";',
+    'defineConfig({',
     '  profiles: { default: {',
     '    packs: { resources: { input: "packs/resources", output: "dist/resources", scripts: { tsconfig: "tsconfig.json" } } },',
-    '    plugins: [{ module: "@bedrock-core/ui-compiler" }],',
+    '    plugins: [ui()],',
     '  } },',
-    '}',
+    '});',
   ].join('\n'));
   const result = successful(run(root, 'build', '--config', 'ui.mts'));
 
@@ -362,17 +363,22 @@ test('loads i18n alone without compiling UI', async (t) => {
     'export const label = i18n.raw($ => $.menu.title);',
     'export const message = i18n.forPlayer({ getDynamicProperty: () => undefined, clientSystemInfo: { locale: \'es_ES\' } }).t($ => $.menu.greeting, { name: \'Alex\' });',
   ].join('\n'));
-  await writeFile(join(root, 'i18n.mts'), 'export default ' + JSON.stringify({
-    profiles: {
-      default: {
-        packs: {
-          gameplay: { input: 'packs/gameplay', output: 'dist/gameplay' },
-          resources: { input: 'packs/resources', output: 'dist/resources' },
+  await writeFile(join(root, 'i18n.mts'), `
+    import { defineConfig } from '@bedrock-core/builder';
+    import { i18n } from '@bedrock-core/i18n/builder';
+
+    defineConfig({
+      profiles: {
+        default: {
+          packs: {
+            gameplay: { input: 'packs/gameplay', output: 'dist/gameplay' },
+            resources: { input: 'packs/resources', output: 'dist/resources' },
+          },
+          plugins: [i18n()],
         },
-        plugins: [{ module: '@bedrock-core/i18n/builder' }],
       },
-    },
-  }));
+    });
+  `);
   const result = successful(run(root, 'build', '--config', 'i18n.mts'));
 
   assert.ok(result.compilations.every(({ id }: { id: string }) => !id.includes(':ui:') && !id.includes('/ui/')));
@@ -381,6 +387,59 @@ test('loads i18n alone without compiling UI', async (t) => {
 
   assert.deepEqual(label, { translate: 'basic_ui.menu.title' });
   assert.equal(message, 'Hola Alex');
+});
+
+test('compiles a linked behavior declaration and registers it only on import', async (t) => {
+  const root = await setup(t, 'basic-ui');
+  const scripts = join(root, 'packs/gameplay/scripts');
+  const main = join(scripts, 'main.ts');
+  const bundle = join(root, 'dist/gameplay/scripts/main.js');
+
+  await rm(join(root, 'packs/resources/ui'), { recursive: true });
+  await writeFile(join(scripts, 'settings.ui.ts'), [
+    "import manifest from '../manifest.json';",
+    "export default { manifest, settings: { app: 'settings', compiled: './settings.tsx', name: 'My settings' } };",
+  ].join('\n'));
+  await writeFile(join(root, 'settings.tsx'), [
+    "import { Panel, Screen, Text } from '@bedrock-core/ui-runtime';",
+    'export function shape(app: { name: string }) {',
+    '  return { settings: () => <Screen><Panel><Text>{app.name}</Text></Panel></Screen> };',
+    '}',
+  ].join('\n'));
+  await writeFile(main, 'export const active = true;');
+  successful(run(root, 'build'));
+  assert.match(await readFile(join(root, '.bedrock-core/generated/ui/resources.d.ts'), 'utf8'), /basic_ui:settings/);
+  assert.doesNotMatch(await readFile(bundle, 'utf8'), /basic_ui:settings/);
+
+  await writeFile(main, "import settings from './settings.ui'; export default settings;");
+  successful(run(root, 'build'));
+  assert.match(await readFile(bundle, 'utf8'), /basic_ui:settings/);
+  assert.deepEqual(await readdir(join(root, 'dist/gameplay/scripts')), ['main.js']);
+});
+
+test('routes behavior declarations to the matching namespace among linked resource packs', async (t) => {
+  const root = await setup(t, 'library-ui');
+  const bp = join(root, 'packs/shop/BP');
+  const manifest = JSON.parse(await readFile(join(bp, 'manifest.json'), 'utf8'));
+  const other = JSON.parse(await readFile(join(root, 'packs/lodge/RP/manifest.json'), 'utf8'));
+
+  manifest.dependencies.unshift({ uuid: other.header.uuid, version: other.header.version });
+  await writeFile(join(bp, 'manifest.json'), JSON.stringify(manifest));
+  await writeFile(join(bp, 'scripts/settings.ui.ts'),
+    "export default { settings: { app: 'settings', compiled: './settings.tsx' } };");
+  await writeFile(join(root, 'settings.tsx'), [
+    "import { Panel, Screen } from '@bedrock-core/ui-runtime';",
+    'export function shape() { return { settings: () => <Screen><Panel /></Screen> }; }',
+  ].join('\n'));
+  await writeFile(join(bp, 'scripts/main.ts'), "import settings from './settings.ui'; export default settings;");
+  successful(run(root, 'build'));
+
+  const types = join(root, '.bedrock-core/generated/ui');
+
+  assert.match(await readFile(join(types, 'shop_ui.d.ts'), 'utf8'), /shop:settings/);
+  assert.doesNotMatch(await readFile(join(types, 'lodge_ui.d.ts'), 'utf8'), /:settings/);
+  assert.match(await readFile(join(root, 'dist/shop/scripts/main.js'), 'utf8'), /shop:settings/);
+  assert.doesNotMatch(await readFile(join(root, 'dist/lodge/scripts/main.js'), 'utf8'), /:settings/);
 });
 
 test('ports container host and screen metadata contracts under the RP layout', async (t) => {

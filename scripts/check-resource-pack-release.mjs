@@ -36,7 +36,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const read = file => JSON.parse(readFileSync(resolve(root, file), 'utf8'));
   const version = read('package.json').version;
   const result = checkResourcePackRelease(positional[0] ?? version, version,
-    read('packages/resource-pack/packs/RP/manifest.json').header.version, read(releaseFile), resourcePackHash(root));
+    read('packages/resource-pack/packs/RP/manifest.json').header.version, read(releaseFile), await resourcePackHash(root));
 
   if (args.includes('--verify-asset')) { verifyRetainedResourcePack(result, process.env.GITHUB_REPOSITORY); }
 

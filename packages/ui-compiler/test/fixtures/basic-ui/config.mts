@@ -1,7 +1,7 @@
 import { defineConfig } from '@bedrock-core/builder';
 import { ui } from '@bedrock-core/ui-compiler';
 
-export default defineConfig({
+defineConfig({
   profiles: {
     default: {
       packs: {

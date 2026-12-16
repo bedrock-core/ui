@@ -25,7 +25,7 @@ export default defineConfig([
       "**/*.*js",        // Generated JS files
       "filters/**",      // The filters directory
       "build/**",        // Build output
-      "*.json",          // Root level JSON files (config.json, package.json, tsconfig.json)
+      "*.json",          // Root level JSON files (package.json, tsconfig.json)
       "*.md",            // Root level markdown files
       "*.mjs",           // Root level mjs files (like this config)
       "*.js",            // Root level js files

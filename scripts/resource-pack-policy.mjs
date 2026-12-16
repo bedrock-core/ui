@@ -1,3 +1,5 @@
+import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -54,8 +56,34 @@ function canonical(value) {
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
 }
 
+/** Release selection runs before pack dependencies are installed. Capture only this pack's defineConfig call. */
+export async function readPackProfiles(pack) {
+  const config = pathToFileURL(join(pack, 'config.mts'));
+  const hash = createHash('sha256').update(config.href).update(readFileSync(config)).digest('hex');
+
+  config.searchParams.set('hash', hash);
+  const capture = 'data:text/javascript,export let profiles; export function defineConfig(value) { profiles = value.profiles; }#' + hash;
+  const hooks = registerHooks({
+    resolve(id, context, next) {
+      return id === '@bedrock-core/builder' && context.parentURL === config.href
+        ? { url: capture, shortCircuit: true } : next(id, context);
+    },
+  });
+
+  try {
+    await import(config.href);
+    const { profiles } = await import(capture);
+
+    assert.ok(profiles?.build && profiles.default, 'Expected build and default profiles in ' + config.pathname);
+
+    return profiles;
+  } finally {
+    hooks.deregister();
+  }
+}
+
 /** Hash artifact inputs; version labels and deployment destinations do not change assets. */
-export function resourcePackHash(root) {
+export async function resourcePackHash(root) {
   const hash = createHash('sha256');
   const pack = join(root, packDirectory);
   const add = (name, bytes) => hash.update(name).update('\0').update(bytes).update('\0');
@@ -87,13 +115,13 @@ export function resourcePackHash(root) {
 
   visit('');
 
-  const config = json('config.json');
+  // The release depends on build settings and inputs, independently of local deployment paths.
+  const { build } = await readPackProfiles(pack);
+  const input = { ...build.packs.resourcePack };
 
-  // Only the build profile produces the distributed archive. Output locations
-  // select a destination rather than changing its contents.
-  config.bedrockCore.profiles = { build: { ...config.bedrockCore.profiles.build } };
-  delete config.bedrockCore.profiles.build.export;
-  add('config.json', JSON.stringify(canonical(config)));
+  delete input.output;
+
+  add('config.mts', JSON.stringify(canonical({ ...build, packs: { resourcePack: input } })));
   add('builder', json('package.json').devDependencies['@bedrock-core/builder']);
 
   return hash.digest('hex');

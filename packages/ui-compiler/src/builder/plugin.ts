@@ -196,6 +196,29 @@ export interface UiOptions {
   cache?: boolean;
 }
 
+function linkedDeclarations(api: PluginApi): Map<string, FileRef[]> {
+  const declarations = new Map<string, FileRef[]>();
+
+  for (const owner of api.packs.filter(isBehaviorPack)) {
+    const files = owner.files.filter(file => file.path.startsWith('scripts/') && file.path.endsWith('.ui.ts'));
+
+    if (!files.length) { continue; }
+
+    const linked = api.selectedPacks.filter(pack => owner.dependencies.includes(pack.id));
+    const targets = linked.length > 1 ? linked.filter(pack => pack.namespace === owner.namespace) : linked;
+
+    if (targets.length !== 1) {
+      throw new Error('UI declarations in ' + owner.id + ' need one linked resource pack. For multiple links, match the behavior pack namespace.');
+    }
+
+    const id = targets[0].id;
+
+    declarations.set(id, [...declarations.get(id) ?? [], ...files]);
+  }
+
+  return declarations;
+}
+
 export function ui(options: UiOptions = {}): BuildPlugin {
   return {
     name: 'ui', when: isResourcePack,
@@ -205,6 +228,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
       const registrations = new Map<string, { pack: string; path: string }>();
       const declarationPacks = new Map<string, string>();
+      const behaviorDeclarations = linkedDeclarations(api);
       const resources = new Set<string>();
       const pendingHosts = new Map<string, { owners: typeof api.packs; hosts: HostDefinition[]; items: Record<string, ProtocolItem[]> }>();
 
@@ -313,7 +337,9 @@ export function ui(options: UiOptions = {}): BuildPlugin {
               languages: group.languages, defaultLocale: group.defaultLocale };
           });
 
-          if (!authoredSources.length && !groups.length) { return undefined; }
+          const linked = behaviorDeclarations.get(pack.id) ?? [];
+
+          if (!authoredSources.length && !linked.length && !groups.length) { return undefined; }
 
           context.consume(authoredSources.map(source => source.absolutePath));
           const namespace = pack.namespace;
@@ -342,7 +368,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
           };
 
           const sources = authoredSources.filter(source => !source.path.endsWith('.ui.ts'));
-          const declarations = authoredSources.filter(source => source.path.endsWith('.ui.ts'));
+          const declarations = [...authoredSources.filter(source => source.path.endsWith('.ui.ts')), ...linked];
 
           if (authoredSources.some(source => !source.path.startsWith('ui/') || !/\.[jt]sx?$/.test(source.path))) {
             throw new Error('UI screen modules must be under the resource pack ui/ directory: ' + pack.id);
@@ -352,7 +378,12 @@ export function ui(options: UiOptions = {}): BuildPlugin {
             /^textures\/.*\.json(?:c|5)?$/i.test(source.path)).map(async source =>
             [source.path.replace(/\.json(?:c|5)?$/i, ''), await context.readJson(source)])));
           const declarationInputs = await Promise.all(declarations.map(async (declaration) => {
-            const evaluated = await context.evaluateModule(declaration, uiModuleEnvironment);
+            // File contexts are pack-local. Import a linked declaration through the RP's evaluation entry.
+            const evaluated = declaration.path.startsWith('scripts/')
+              ? await context.evaluateModule(file, {
+                  ...uiModuleEnvironment, entryCode: 'export { default } from ' + JSON.stringify(declaration.absolutePath) + ';',
+                })
+              : await context.evaluateModule(declaration, uiModuleEnvironment);
 
             context.consume(evaluated.inputs.filter(path => /\.[cm]?tsx?$/.test(path)));
 
