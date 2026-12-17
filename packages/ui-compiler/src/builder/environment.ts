@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { ModuleRule } from '@bedrock-core/builder';
+import type { TransformOptions } from '@bedrock-core/builder';
 import { transformUi } from './transforms/index.ts';
 
 const source = import.meta.url.endsWith('.ts') ? new URL('./', import.meta.url) : new URL('../../src/builder/', import.meta.url);
@@ -32,17 +32,19 @@ export const uiToolkitImports = [
   'import { prepareUi } from ' + JSON.stringify(uiCompileEntry) + ';',
 ];
 
-export function uiTransforms(root: string, target: ModuleRule['target']): ModuleRule {
+export function uiTransforms(root: string, target: 'runtime' | 'build-time'): TransformOptions {
   const analyze = target === 'build-time';
 
   return {
-    include: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mts', '**/*.cts', '**/*.mjs', '**/*.cjs'],
-    exclude: ['**/node_modules/**', '**/*.d.ts'], projectRelative: true, target,
+    filter: { target, id: { include: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mts', '**/*.cts', '**/*.mjs', '**/*.cjs'],
+      exclude: ['**/node_modules/**', '**/*.d.ts'] } },
     cache: analyze ? 'ui-lists-v1' : 'ui-source-lists-v1',
-    transform(code, file): string | null {
-      if (!/\.[jt]sx$/i.test(file.absolutePath) && !/Text|List/.test(code) && !(analyze && /Image|visible|createContext/.test(code))) { return null; }
+    handler(code, id): string | null {
+      if (!id.replaceAll('\\', '/').startsWith(root.replaceAll('\\', '/') + '/')) { return null; }
 
-      const transformed = transformUi(code, file.absolutePath, root, analyze ? (message): void => console.warn(message) : undefined, analyze);
+      if (!/\.[jt]sx$/i.test(id) && !/Text|List/.test(code) && !(analyze && /Image|visible|createContext/.test(code))) { return null; }
+
+      const transformed = transformUi(code, id, root, analyze ? (message): void => console.warn(message) : undefined, analyze);
 
       return transformed === code ? null : transformed;
     },

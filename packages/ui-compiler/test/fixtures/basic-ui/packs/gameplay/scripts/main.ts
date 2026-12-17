@@ -1,7 +1,7 @@
 import { world } from '@minecraft/server';
 import { render } from '@bedrock-core/ui-runtime';
-import { i18n } from '../../resources/texts/index.ts';
-import Menu from '../../resources/ui/menu.screen.tsx';
+import { i18n } from '../../resources/texts/index';
+import Menu from '../../resources/ui/menu.screen';
 
 world.afterEvents.playerInteractWithEntity.subscribe(({ player, target }) => {
   if (target.hasTag('ui_fixture_menu')) {

@@ -7,7 +7,6 @@
 		"allowJs": false,
 		"checkJs": false,
 		"noEmit": true,
-		"allowImportingTsExtensions": true,
 		"declaration": true,
 		"declarationMap": true,
 		"sourceMap": true,
@@ -22,6 +21,15 @@
 		"jsx": "react-jsx",
 		"jsxImportSource": "@bedrock-core/ui",
 		"paths": {
+			"@bedrock-core/i18n/builder": [
+				"../server/packages/i18n/src/builder/index.ts"
+			],
+			"field-menu": [
+				"./packages/ui-compiler/test/fixtures/library-ui/field-menu/screen.tsx"
+			],
+			"field-menu/texts": [
+				"./packages/ui-compiler/test/fixtures/library-ui/field-menu/texts/index.ts"
+			],
 			"@bedrock-core/ui": [
 				"./packages/ui-runtime/src/index.ts"
 			],
@@ -79,6 +87,10 @@
 		}
 	},
 	"exclude": [
+		"packages/navigation/type-tests",
+		"packages/ui-compiler",
+		"**/config.mts",
+		"scripts",
 		"node_modules",
 		"**/node_modules"
 	]

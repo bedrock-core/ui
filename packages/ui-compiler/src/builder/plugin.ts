@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
-import { isBehaviorPack, isResourcePack } from '@bedrock-core/builder';
-import type { Artifact, BuildPlugin, EvaluatedModule, FileArtifact, FileRef, ModuleRule, PluginApi } from '@bedrock-core/builder';
+import { isBehaviorPack } from '@bedrock-core/builder';
+import type { Artifact, BuildHooks, BuildPlugin, EvaluatedModule, FileArtifact, FileRef, TransformHandler, PluginContext } from '@bedrock-core/builder';
 import type { prepareUi, HostDefinition, ProtocolItem, Registration } from './compile.ts';
 import { declaredApps, isRecord, type AppDeclaration } from './declarations.ts';
 import { publishHosts } from './hosts.ts';
@@ -119,7 +119,7 @@ function hookDocument(existing: Document | undefined, incoming: Document, file: 
   return merged;
 }
 
-function attachRegistration(code: string, file: FileRef, module: string, { parseSync, RolldownMagicString }: PluginApi['javascript']): ReturnType<ModuleRule['transform']> {
+function attachRegistration(code: string, file: FileRef, module: string, { parseSync, RolldownMagicString }: PluginContext['javascript']): ReturnType<TransformHandler> {
   const { program } = parseSync(file.absolutePath, code);
   const output = new RolldownMagicString(code);
   let name = '__builderScreen';
@@ -196,7 +196,7 @@ export interface UiOptions {
   cache?: boolean;
 }
 
-function linkedDeclarations(api: PluginApi): Map<string, FileRef[]> {
+function linkedDeclarations(api: PluginContext): Map<string, FileRef[]> {
   const declarations = new Map<string, FileRef[]>();
 
   for (const owner of api.packs.filter(isBehaviorPack)) {
@@ -221,9 +221,9 @@ function linkedDeclarations(api: PluginApi): Map<string, FileRef[]> {
 
 export function ui(options: UiOptions = {}): BuildPlugin {
   return {
-    name: 'ui', when: isResourcePack,
-    requires: [{ name: 'i18n', module: '@bedrock-core/i18n/builder', resolveFrom: import.meta.url }],
-    setup(api): void {
+    name: 'ui', filter: { kind: 'resource' },
+    requires: { before: ['i18n'] },
+    configResolved(api): BuildHooks {
       if (!api.javascript) { throw new Error('@bedrock-core/ui-compiler requires Builder with the shared Rolldown plugin API'); }
 
       const registrations = new Map<string, { pack: string; path: string }>();
@@ -234,16 +234,17 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
       const writtenItems = new Set<string>();
 
-      api.finalize(async (context) => {
+      const finalize: BuildHooks['finalize'] = async (context) => {
         const pending = pendingHosts.get(context.pack.id);
 
         if (pending) {
           await publishHosts(context, pending.owners, pending.hosts, pending.items, writtenItems);
         }
-      });
-      api.rolldown({
-        name: 'ui-navigation',
-        async resolveId(source, importer) {
+      };
+
+      const resolveId: BuildHooks['resolveId'] = {
+        filter: { kind: 'behavior' }, includeLinked: true,
+        async handler(source, importer) {
           // Runtime state, including the active render fiber, is shared by the project and its screen libraries.
           const fallback = uiModuleEnvironment.fallbackModules[source];
 
@@ -261,7 +262,10 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           return '\0builder:ui-navigation:' + JSON.stringify(ids.filter(Boolean));
         },
-        load(id) {
+      };
+      const load: BuildHooks['load'] = {
+        filter: { kind: 'behavior' }, includeLinked: true,
+        handler(id) {
           const prefix = '\0builder:ui-navigation:';
 
           if (!id.startsWith(prefix)) { return null; }
@@ -277,20 +281,21 @@ export function ui(options: UiOptions = {}): BuildPlugin {
             'export const UI_NAMESPACE = ' + (ids.length === 1 ? 'R0.UI_NAMESPACE' : 'undefined') + ';',
           ].join('\n');
         },
-      }, { includeLinked: true, when: isBehaviorPack });
+      };
 
       const inspectValues = process.env.BEDROCK_CORE_UI_ANALYZE === '1';
 
-      for (const target of ['build-time', 'runtime'] as const) {
-        api.rolldown(clientStateSource(), { target, includeLinked: target === 'runtime' });
-        api.module({ ...uiTransforms(api.root, target), includeLinked: target === 'runtime' });
-      }
-
-      api.module({
-        includeLinked: true, when: isBehaviorPack,
-        include: ['**/*.tsx', '**/*.ts', '**/*.jsx', '**/*.js'], projectRelative: true,
-        transform(code, file, context) {
-          const path = file.absolutePath.replaceAll('\\', '/');
+      const targets = ['build-time', 'runtime'] as const;
+      const rolldown = targets.map(target => ({
+        plugin: clientStateSource(), filter: { target }, includeLinked: target === 'runtime',
+      }));
+      const transform: BuildHooks['transform'] = [...targets.map(target => ({
+        ...uiTransforms(api.root, target), includeLinked: target === 'runtime',
+      })), {
+        includeLinked: true, filter: { kind: 'behavior', id: /\.[jt]sx?$/ },
+        handler(code, id, context): ReturnType<TransformHandler> {
+          const file = { absolutePath: id, path: relative(api.root, id).replaceAll('\\', '/') };
+          const path = id.replaceAll('\\', '/');
           const declaration = declarationPacks.get(path);
 
           if (declaration && context.pack.dependencies.includes(declaration)) {
@@ -309,19 +314,19 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           return attachRegistration(code, file, registrationId(screen.pack, screen.path), api.javascript);
         },
-      });
+      }];
 
-      api.file({
-        include: [...options.screens ?? ['ui/**/*.screen.tsx'], 'ui/**/*.ui.ts', 'manifest.*'], batch: true, readManifests: true, consume: false, replaceJson: true,
-        schedule: pack => ({ parallel: true, imports: ['i18n:' + pack.id + ':bundle', 'i18n:' + pack.id + ':languages'],
-          importPrefixes: ['ui:screens:' + pack.id + ':'] }),
-        async transform(file, context) {
-          const { pack } = context;
+      const buildPack: BuildHooks['buildPack'] = {
+        filter: { id: [...options.screens ?? ['ui/**/*.screen.tsx'], 'ui/**/*.ui.ts', 'manifest.*'] }, readManifests: true,
+        artifacts: pack => ({ imports: ['i18n:' + pack.id + ':bundle', 'i18n:' + pack.id + ':languages'],
+          importPrefixes: ['ui:screens:' + pack.id + ':'], producesPrefixes: ['ui:translations:' + pack.id + ':'] }),
+        async handler(pack) {
+          const file = this.files[0];
 
-          const authoredSources = context.files.filter(source => source.path.startsWith('ui/') || !/^manifest\./.test(source.path))
+          const authoredSources = this.files.filter(source => source.path.startsWith('ui/') || !/^manifest\./.test(source.path))
             .sort((a, b) => a.path.localeCompare(b.path));
-          const groups = context.importedArtifacts.filter(id => id.startsWith('ui:screens:' + pack.id + ':')).map((id) => {
-            const group = context.readArtifact(id);
+          const groups = this.importedArtifacts.filter(id => id.startsWith('ui:screens:' + pack.id + ':')).map((id) => {
+            const group = this.readArtifact(id);
 
             if (!isRecord(group) || typeof group.compiled !== 'string' || typeof group.app !== 'string' || typeof group.source !== 'string') {
               throw new Error('Invalid UI screen contribution: ' + id);
@@ -341,7 +346,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           if (!authoredSources.length && !linked.length && !groups.length) { return undefined; }
 
-          context.consume(authoredSources.map(source => source.absolutePath));
+          this.consume(authoredSources.map(source => source.absolutePath));
           const namespace = pack.namespace;
 
           if (!namespace || !/^[a-z0-9_]+$/.test(namespace) || namespace === 'minecraft') {
@@ -358,7 +363,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
               return undefined;
             }
 
-            const value = await context.readJson(source);
+            const value = await this.readJson(source);
 
             if (value === null || typeof value !== 'object' || Array.isArray(value)) {
               throw new Error(path + ' must be a JSON object');
@@ -376,16 +381,16 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           const textures = Object.fromEntries(await Promise.all(pack.files.filter(source =>
             /^textures\/.*\.json(?:c|5)?$/i.test(source.path)).map(async source =>
-            [source.path.replace(/\.json(?:c|5)?$/i, ''), await context.readJson(source)])));
+            [source.path.replace(/\.json(?:c|5)?$/i, ''), await this.readJson(source)])));
           const declarationInputs = await Promise.all(declarations.map(async (declaration) => {
             // File contexts are pack-local. Import a linked declaration through the RP's evaluation entry.
             const evaluated = declaration.path.startsWith('scripts/')
-              ? await context.evaluateModule(file, {
+              ? await this.evaluateModule(file, {
                   ...uiModuleEnvironment, entryCode: 'export { default } from ' + JSON.stringify(declaration.absolutePath) + ';',
                 })
-              : await context.evaluateModule(declaration, uiModuleEnvironment);
+              : await this.evaluateModule(declaration, uiModuleEnvironment);
 
-            context.consume(evaluated.inputs.filter(path => /\.[cm]?tsx?$/.test(path)));
+            this.consume(evaluated.inputs.filter(path => /\.[cm]?tsx?$/.test(path)));
 
             return declaredApps(evaluated.value, api.root);
           }));
@@ -394,8 +399,8 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           apps.push(...groups);
           const translationId = 'i18n:' + pack.id + ':bundle';
-          const base = context.readArtifact(translationId, { optional: true });
-          const languages = context.readArtifact('i18n:' + pack.id + ':languages', { optional: true });
+          const base = this.readArtifact(translationId, { optional: true });
+          const languages = this.readArtifact('i18n:' + pack.id + ':languages', { optional: true });
           const extra = groups.map(group => group.languages);
           const tables = groups.length ? mergeLanguages(languages, extra) : languages;
           const bundleFor = (selected: typeof groups): Json | undefined => selected.length
@@ -405,7 +410,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
               }
             : base;
           const translations = bundleFor(groups);
-          const { value, inputs, modules } = await context.evaluateModule(authoredSources[0] ?? file, {
+          const { value, inputs, modules } = await this.evaluateModule(authoredSources[0] ?? file, {
             ...uiModuleEnvironment, moduleGraph: options.cache !== false,
             entryCode: [
               ...sources.map((screen, index) => 'import * as Screen' + index + ' from ' + JSON.stringify(screen.absolutePath) + ';'),
@@ -432,7 +437,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
             ].join('\n'),
           });
 
-          context.consume(inputs.filter(path => path.replaceAll('\\', '/').startsWith(pack.root.replaceAll('\\', '/') + '/ui/')
+          this.consume(inputs.filter(path => path.replaceAll('\\', '/').startsWith(pack.root.replaceAll('\\', '/') + '/ui/')
             && /\.[cm]?tsx?$/.test(path)));
           // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The generated entry returns prepareUi's exact result.
           const prepared = value as ReturnType<typeof prepareUi>;
@@ -447,7 +452,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
             return inspectValues || key === undefined
               ? task.render()
-              : context.reuse('screen:' + pack.id + ':' + task.name,
+              : this.reuse('screen:' + pack.id + ':' + task.name,
                   [environment, key], task.render);
           }));
           // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The linker returns JSON-compatible pack documents.
@@ -489,7 +494,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           documents['ui/_ui_defs.json'] = { ...defs, ui_defs: [...new Set([...declared, ...Object.keys(documents)])] };
           const output: Artifact[] = Object.entries(documents).map(([path, value]) =>
-            ({ kind: 'json', pack: pack.id, path, value, pretty: context.pretty }));
+            ({ kind: 'json', pack: pack.id, path, value, pretty: this.pretty, replaceSource: true }));
 
           const authoredId = `virtual:ui/authored/${pack.id}` as const;
           const groupRegistrations = new Map<string, { id: `virtual:${string}`; records: Registration[]; groups: typeof groups }>();
@@ -507,7 +512,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           const batches = [authored, ...groupRegistrations.values()].map((batch) => {
             const bundle = bundleFor(batch.groups);
-            const id = batch.groups.length ? 'ui:translations:' + batch.id : translationId;
+            const id = batch.groups.length ? 'ui:translations:' + pack.id + ':' + batch.id : translationId;
 
             if (bundle && batch.groups.length) { output.push({ kind: 'intermediate', id, value: bundle }); }
 
@@ -591,7 +596,9 @@ export function ui(options: UiOptions = {}): BuildPlugin {
 
           return output;
         },
-      });
+      };
+
+      return { finalize, resolveId, load, rolldown, transform, buildPack };
     },
   };
 }

@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
+import type { compareValue } from '../src/builder/valueDependencies.ts';
 import { run, setup } from './fixtures.ts';
+
+type ValueReport = { values: ReturnType<typeof compareValue>[] };
 
 function successful(result: ReturnType<typeof run>) {
   assert.equal(result.status, 0, result.stderr);
@@ -230,7 +233,7 @@ test('compares value sources against inferred channels without diagnostics chang
   const report = inspected.stderr.split(/\r?\n/).find(line => line.startsWith('[ui:values] {"screen":"menu"'));
   assert.ok(report);
   assert.doesNotMatch(report, /private label|closed|Caption/);
-  const { values } = JSON.parse(report.slice('[ui:values] '.length));
+  const { values }: ValueReport = JSON.parse(report.slice('[ui:values] '.length));
 
   assert.equal(values[0].site, 'packs/resources/ui/menu.screen.tsx:7:5');
   assert.deepEqual(values.map(({ property, changed, current, inferred, comparison }) =>
@@ -250,7 +253,7 @@ test('compares value sources against inferred channels without diagnostics chang
 
   const info = inspected.stderr.split(/\r?\n/).find(line => line.startsWith('[ui:values] {"screen":"info"'));
   assert.ok(info);
-  const forwarded = JSON.parse(info.slice('[ui:values] '.length)).values;
+  const { values: forwarded }: ValueReport = JSON.parse(info.slice('[ui:values] '.length));
 
   assert.deepEqual(forwarded.map(value => value.origins), [
     ['build'], ['runtime'], ['client'],
@@ -331,7 +334,7 @@ test('preserves the client and script actions passed to the same imported button
   assert.equal((await interact(join(root, 'dist/gameplay/scripts/main.js'))).length, 1);
 });
 
-test('loads the UI plugin alone in a resource-only project', async (t) => {
+test('loads the UI plugin in a resource-only project', async (t) => {
   const root = await setup(t, 'basic-ui');
   const rp = join(root, 'packs/resources');
   const manifest = JSON.parse(await readFile(join(rp, 'manifest.json'), 'utf8'));
@@ -340,11 +343,12 @@ test('loads the UI plugin alone in a resource-only project', async (t) => {
   await rm(join(rp, 'ui/menu.screen.tsx'));
   await writeFile(join(root, 'ui.mts'), [
     'import { defineConfig } from "@bedrock-core/builder";',
+    'import { i18n } from "@bedrock-core/i18n/builder";',
     'import { ui } from "@bedrock-core/ui-compiler";',
     'defineConfig({',
     '  profiles: { default: {',
     '    packs: { resources: { input: "packs/resources", output: "dist/resources", scripts: { tsconfig: "tsconfig.json" } } },',
-    '    plugins: [ui()],',
+    '    plugins: [i18n(), ui()],',
     '  } },',
     '});',
   ].join('\n'));
@@ -594,8 +598,7 @@ test('compiles a library UI against each consuming pack and measures all shipped
   const config = join(root, 'config.mts');
 
   await writeFile(config, (await readFile(config, 'utf8'))
-    .replace('import { ui }', 'import { i18n } from ' + JSON.stringify('@bedrock-core/i18n/builder') + ';\nimport { ui }')
-    .replace('[ui()]', '[ui(), i18n({ types: false })]'));
+    .replace('i18n()', 'i18n({ types: false })'));
   const explicit = successful(run(root, 'build'));
 
   assert.equal(explicit.compilations.filter(({ id }: { id: string }) => id.startsWith('files:shop_ui:i18n:')).length, 1);

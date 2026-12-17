@@ -2,11 +2,15 @@
 	"extends": "../../tsconfig.json",
 	"compilerOptions": {
 		"noEmit": true,
+		"allowImportingTsExtensions": true,
 		"resolveJsonModule": true
 	},
 	"include": [
 		"src/**/*",
 		"scripts/*.ts",
-		"vitest.config.ts"
-	]
+		"vitest.config.ts",
+		"test/*.ts",
+		"test/fixtures/*/config.mts"
+	],
+	"exclude": ["node_modules"]
 }
