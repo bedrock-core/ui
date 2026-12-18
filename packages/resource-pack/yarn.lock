@@ -5,15 +5,16 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@bedrock-core/builder@portal:../../../builder::locator=%40bedrock-core%2Fui-resource-pack%40workspace%3A.":
-  version: 0.0.0-use.local
-  resolution: "@bedrock-core/builder@portal:../../../builder::locator=%40bedrock-core%2Fui-resource-pack%40workspace%3A."
+"@bedrock-core/builder@npm:1.0.0-beta.1":
+  version: 1.0.0-beta.1
+  resolution: "@bedrock-core/builder@npm:1.0.0-beta.1"
   dependencies:
     rolldown: "npm:1.4.0"
   bin:
-    bc-builder: ./src/cli.ts
+    bc-builder: dist/src/cli.js
+  checksum: 10c0/75949ba695aeba680c3a75e3d137a82d3c3a9e2a41fb72fa3db8fdce3cf73b4d70efebdedefa46ed36748ca139a1f789b13e5380ee2020093dbd0eeba4195b50
   languageName: node
-  linkType: soft
+  linkType: hard
 
 "@bedrock-core/ui-resource-pack@workspace:.":
   version: 0.0.0-use.local

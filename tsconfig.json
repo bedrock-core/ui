@@ -21,9 +21,6 @@
 		"jsx": "react-jsx",
 		"jsxImportSource": "@bedrock-core/ui",
 		"paths": {
-			"@bedrock-core/i18n/builder": [
-				"../server/packages/i18n/src/builder/index.ts"
-			],
 			"field-menu": [
 				"./packages/ui-compiler/test/fixtures/library-ui/field-menu/screen.tsx"
 			],

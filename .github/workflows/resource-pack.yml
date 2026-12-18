@@ -69,11 +69,7 @@ jobs:
 
       - name: Install pack tooling
         if: steps.policy.outputs.release == 'true'
-        env:
-          YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
-        run: |
-          npm pkg delete resolutions
-          yarn install --mode=skip-build
+        run: yarn install --immutable --mode=skip-build
         working-directory: packages/resource-pack
 
       - name: Build resource pack

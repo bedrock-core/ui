@@ -114,7 +114,8 @@
 		"@bedrock-core/ui-runtime": "workspace:*"
 	},
 	"devDependencies": {
-		"@bedrock-core/server-runtime": "^0.3.0",
+		"@bedrock-core/builder": "1.0.0-beta.1",
+		"@bedrock-core/server-runtime": "^0.5.0",
 		"@bedrock-core/sync": "^2.0.0",
 		"@changesets/changelog-github": "^0.7.0",
 		"@changesets/cli": "3.0.3",
@@ -137,13 +138,17 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
+		"@bedrock-core/builder": "^1.0.0-beta.1",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0",
 		"@minecraft/server-ui": "*",
-		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26",
+		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26",
 		"eslint": "^10.3.0",
 		"eslint-plugin-react-hooks": "7.1.1"
 	},
 	"peerDependenciesMeta": {
+		"@bedrock-core/builder": {
+			"optional": true
+		},
 		"eslint": {
 			"optional": true
 		},
@@ -152,12 +157,13 @@
 		}
 	},
 	"resolutions": {
-		"@bedrock-core/builder": "portal:../builder",
-		"@bedrock-core/db": "0.2.0",
-		"@bedrock-core/i18n": "link:../server/packages/i18n",
+		"@bedrock-core/builder": "1.0.0-beta.1",
+		"@bedrock-core/builder-generator": "1.0.0-beta.1",
+		"@bedrock-core/db": "0.3.0",
+		"@bedrock-core/i18n": "0.4.0",
 		"@bedrock-core/observable": "1.1.0",
-		"@bedrock-core/server-runtime": "link:../server/packages/server-runtime",
-		"@bedrock-core/sync": "link:../server/packages/sync",
+		"@bedrock-core/server-runtime": "0.5.0",
+		"@bedrock-core/sync": "2.1.1",
 		"@minecraft/common": "1.2.0",
 		"@minecraft/server": "2.10.0",
 		"@minecraft/server-ui": "2.2.0",
