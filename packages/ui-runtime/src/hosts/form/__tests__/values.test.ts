@@ -1,3 +1,4 @@
+import { shapeOf } from '../../../core/ir/probe';
 import { textChannelsAt } from '../../../core/ir/text';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../../../components/Button';
@@ -12,6 +13,7 @@ import type { CompiledSnapshot } from '../../../core/render/screens';
 import type { JSX } from '../../../jsx';
 import { buildScreenTree } from '../../chest/build';
 import { COUNT_PREFIX, LOOK_PREFIX } from '../contract';
+import { debugDiff } from '../debug';
 import { compiledValuesOf } from '../runtime';
 
 const empty: CompiledSnapshot = { shape: '', texts: [0, 1, 2, 3], vis: [], looks: [] };
@@ -83,6 +85,10 @@ describe('compiled value snapshot traversal', () => {
     expect(actual.entries[4]?.carrier).toBe('enum');
     expect(variants).toHaveBeenCalledExactlyOnceWith(tree, snapshot.looks);
     expect(visibles).not.toHaveBeenCalled();
+
+    const shape = shapeOf(tree, ir.analyze(tree, undefined, ir.variantsAt(tree, snapshot.looks!), snapshot.texts));
+
+    expect(debugDiff(tree, { ...snapshot, shape }, 'looks')).toEqual([]);
   });
 
   it('keeps both recorded features on their normal paths when both are present', () => {

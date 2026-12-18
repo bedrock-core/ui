@@ -8,7 +8,8 @@ export const LIST_SLOT_TYPE = 'list-slot';
 export const FACTORY_LIST_TYPE = 'factory-list';
 
 /** Literal rows compile in place. Runtime action forms repeat a fixed row with
- * one label, one icon and one BP press at most, plus local toggles. */
+ * one label, one icon, one BP press and one liveVisible background Panel
+ * at most, plus local toggles. */
 export type ListProps<T> = ControlProps & {
   items: readonly T[];
   children?: never;

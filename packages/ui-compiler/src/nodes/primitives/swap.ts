@@ -238,6 +238,7 @@ export const swapDefinition: NodeDefinition<SwapNode> = {
       delete control.toggle_group_default_selected;
       control.toggle_default_state = false;
     }
+
     if (node.defaultIndex !== undefined) { control.toggle_group_default_selected = node.defaultIndex; }
 
     if (node.hug === true || node.caption !== undefined || node.inputs !== undefined) {

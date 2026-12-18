@@ -14,18 +14,23 @@ function observerButton(event: string, mapping: 'pressed' | 'global' = 'pressed'
   };
 }
 
-export function pressObservers(signals: readonly PressSignal[], listTag?: string): ControlEntry[] {
+export function rowPrefix(prefix: string): string {
+  return `(('%.${Buffer.byteLength(prefix)}s' * #form_button_text) = '${prefix}')`;
+}
+
+export function pressObservers(signals: readonly PressSignal[], listTags?: readonly string[]): ControlEntry[] {
   return signals.map(({ event, row }, index) => {
     const observer = observerButton(event);
 
-    if (row !== undefined && listTag !== undefined) {
-      const prefix = listTag + transitionTag(row);
+    if (row !== undefined && listTags !== undefined) {
+      const action = transitionTag(row);
+      const matches = listTags.map(tag => rowPrefix(tag + action));
 
       observer.visible = '#visible';
       observer.property_bag = { '#visible': false };
       observer.bindings = [{
         binding_type: 'collection', binding_collection_name: FORM_COLLECTION, binding_condition: 'always',
-        binding_name: `(('%.${Buffer.byteLength(prefix)}s' * #form_button_text) = '${prefix}')`, binding_name_override: '#visible',
+        binding_name: matches.length === 1 ? matches[0] : '(' + matches.join(' or ') + ')', binding_name_override: '#visible',
       }];
     }
 

@@ -25,6 +25,8 @@ const layoutOf = (props: JSX.Props): { row: boolean; centred: boolean } => {
 /** A container. Draws its background, if it has one, behind its children. */
 export interface PanelNode extends NodeBase {
   kind: 'panel';
+  /** Visibility comes from the current factory row. */
+  collectionIndicator?: true;
   transWidths?: ComposedRecord['widths'];
   /** This auto-height container follows wrapping content in a native stack. */
   fitChildren?: true;
@@ -120,6 +122,7 @@ export const panelDefinition: NodeDefinition<PanelNode> = {
 
     return {
       kind: 'panel',
+      ...element.props.__collectionField ? { collectionIndicator: true as const } : {},
       ...composition?.widths ? { transWidths: composition.widths } : {},
       ...fitChildren ? { fitChildren: true as const } : {},
       ...folds && typeof paddingBottom === 'number' && paddingBottom > 0 ? { paddingBottom } : {},

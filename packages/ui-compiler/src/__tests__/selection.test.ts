@@ -69,6 +69,33 @@ describe('generic native selection panels', () => {
     expect(source?.bindings?.filter(binding => binding.source_property_name === '#toggle_state')).toHaveLength(2);
   });
 
+  it('opens just the selected page before native navigation changes the active index', () => {
+    const component = (): JSX.Element => Screen({ children: Panel({ width: 120, height: 100, children: [
+      ...[0, 1, 2, 3].map(index => Swap({ id: 'owner_' + index, group: 'menu', index,
+        exclusive: true, passive: true, defaultOn: index === 0, width: 0, height: 0,
+        children: [Swap.Look({ state: 'on' }), Swap.Look({ state: 'off' })],
+      })),
+      SelectionPanel({ group: 'menu', indexes: [0, 1], activeIndexes: [0, 1], width: 120, height: 100 }),
+      SelectionPanel({ group: 'menu', indexes: [0, 2, 3], activeIndexes: [2, 3], width: 120, height: 100 }),
+    ] }) });
+    const compiled = compileFormScreen(component, { namespace: 'example', name: 'menu' });
+    const pages: Control[] = [];
+    const sources = new Map<string, Control>();
+
+    eachControl(compiled.document, (name, control) => {
+      if (control.bindings?.some(binding => binding.binding_name_override === '#member_0')) { sources.set(name, control); }
+      if (control.bindings?.some(binding => binding.target_property_name === '#visible' && binding.source_property_name?.includes('#member_0'))) {
+        pages.push(control);
+      }
+    });
+    expect(pages.map(page => page.visible)).toEqual([true, false]);
+    const readers = pages.map(page => sources.get(page.bindings![0].source_control_name!)!);
+
+    expect(readers.map(source => source.property_bag?.['#member_0'])).toEqual([true, false]);
+    expect(readers[1].property_bag).toMatchObject({ '#member_2': true, '#member_3': true, '#navigation_selected_0': true });
+    expect(readers[0].collection_index).not.toBe(readers[1].collection_index);
+  });
+
   it('rejects a selected panel whose native group has no persistent owner', () => {
     const component = (): JSX.Element => Screen({ children: Panel({ width: 120, height: 60,
       children: SelectionPanel({ group: 'missing', index: 0, width: 120, height: 60 }),

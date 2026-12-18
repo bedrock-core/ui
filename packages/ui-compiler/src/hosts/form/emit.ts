@@ -6,7 +6,7 @@ import type { TextStyle } from '../../faces';
 import { collectionStack } from '../../connectors/form/collection';
 import { THUMB_HEIGHT, THUMB_WIDTH, TRACK_HEIGHT } from '../../faces/primitives/slider';
 import { type ButtonNode, type FacedNode, faceSignature, lookOf, pressAddress, pressSizeOf } from '../../nodes/primitives/button';
-import { collectKind } from '../../nodes';
+import { childrenOf, collectKind, socketOf } from '../../nodes';
 import type { Control, ControlEntry } from '../../jsonui';
 import { type InlineOption, inlineOptionFace } from '../../nodes/primitives/select';
 import type { ImageNode } from '../../nodes/primitives/image';
@@ -17,7 +17,7 @@ import { pinnedEnabled } from '../../nodes/utils/fields';
 import { runOf, type TextNode, textSignature } from '../../nodes/primitives/text';
 import type { Emit, HostEmit, IrNode } from '../../nodes/utils/types';
 import type { PanelNode } from '../../nodes/primitives/panel';
-import { ENTRY_PROPERTY, entrySource } from '../../connectors/form/entry';
+import { selection } from '../../connectors/form/selection';
 import { sliderValueControl } from './slider-value';
 import { bindClientValue } from '../../client-values';
 
@@ -111,6 +111,10 @@ const popups = (root: IrNode, ctx: Emit): ControlEntry[] => popupOverlay(
   root.rect.width,
 );
 
+const needsOwnCollection = (node: IrNode): boolean =>
+  socketOf(node) === 'field' || (node.kind === 'swap' && node.inputs === undefined)
+  || node.carriedLook?.looks.some(needsOwnCollection) === true || childrenOf(node).some(needsOwnCollection);
+
 /**
  * The gate a carried `visible` draws through, given the node that carries one.
  *
@@ -130,7 +134,9 @@ const wrapVisible = (node: IrNode, entry: ControlEntry, ctx: Emit): ControlEntry
     ? [control?.size?.[0] ?? node.rect.width, node.rect.height]
     : undefined;
 
-  return visible({ name: node.name, address, ...fixedSize === undefined ? {} : { fixedSize } }, entry, ctx);
+  const isolate = needsOwnCollection(node);
+
+  return visible({ name: node.name, address, isolate, ...fixedSize === undefined ? {} : { fixedSize } }, entry, ctx);
 };
 
 /** An option's four looks, drawn. */
@@ -199,32 +205,7 @@ export const FORM_EMIT: HostEmit = {
 
       if (mask === undefined) { throw new Error('A dynamic selection requires a membership carrier.'); }
 
-      const [name, control] = Object.entries(entry)[0];
-      const indexes = node.selection!.indexes;
-      const properties = indexes.map(index => `#navigation_selected_${index}`);
-      const source = entrySource(`selection_${name}`, mask.address, mask.initial, ctx);
-      const matches = indexes.map(index => `#mask_match_${index}`);
-      const terms = indexes.map((index, at) => `(${properties[at]} and (not ((#selection_mask - '|${index}|') = #selection_mask)))`);
-
-      return { [name]: {
-        ...control,
-        property_bag: { ...control.property_bag, '#selection_mask': mask.initial,
-          '#visible': mask.initial.includes('|0|'),
-          ...Object.fromEntries(indexes.map(index => [`#mask_match_${index}`, index === 0 && mask.initial.includes('|0|')])),
-        },
-        bindings: [
-          ...control.bindings?.filter(binding => binding.target_property_name !== '#visible') ?? [],
-          { binding_type: 'view', source_control_name: source, source_property_name: ENTRY_PROPERTY, target_property_name: '#selection_mask' },
-          ...indexes.length === 1
-            ? []
-            : terms.map((term, at) => ({ binding_type: 'view' as const,
-                source_property_name: term, target_property_name: matches[at],
-              })),
-          { binding_type: 'view', source_property_name: indexes.length === 1
-            ? terms[0]
-            : `(${matches.join(' or ')})`, target_property_name: '#visible' },
-        ],
-      } };
+      return selection({ ...mask, indexes: node.selection!.indexes }, entry, ctx);
     },
     press: (node: ButtonNode, entry, ctx): ControlEntry => press(
       { name: node.name, address: pressAddress(node), definition: definitionOf(ctx.faceNames, pressKey(node), 'press_1') },

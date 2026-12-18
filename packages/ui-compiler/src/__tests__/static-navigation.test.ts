@@ -116,13 +116,31 @@ describe('static navigation compilation', () => {
     const compiled = app();
     const controls: Control[] = [];
     eachControl(compiled.document, (_name, control) => controls.push(control));
-    const selectors = controls.filter(control => control.bindings?.some(binding => binding.target_property_name === '#selection_mask'));
-    expect(selectors.length).toBeGreaterThan(3);
-    for (const selector of selectors) {
-      expect(selector.bindings?.some(binding => binding.source_property_name?.includes('#selection_mask'))).toBe(true);
-      expect(selector.collection_index).toBeUndefined();
-      expect(selector.property_bag?.['#selection_mask']).toMatch(/^m\|/);
+    const readers = controls.filter(control => control.bindings?.some(binding => binding.binding_name_override?.startsWith('#member_')));
+    expect(readers.length).toBeGreaterThan(3);
+    for (const reader of readers) {
+      expect(reader.collection_index).toBeDefined();
+      const membership = reader.bindings!.filter(binding => binding.binding_type === 'collection');
+      const radios = reader.bindings!.filter(binding => binding.source_property_name === '#navigation_selected');
+      expect(membership.length).toBe(radios.length);
+      for (const binding of membership) {
+        const index = binding.binding_name_override!.slice('#member_'.length);
+        expect(binding).toMatchObject({
+          binding_name: `(not ((#form_button_text - '|${index}|') = #form_button_text))`,
+          binding_collection_name: 'form_buttons', binding_condition: 'always',
+        });
+        expect(radios.some(radio => radio.target_property_name === '#navigation_selected_' + index)).toBe(true);
+      }
     }
+    const pages = controls.filter(control => control.bindings?.some(binding => binding.source_property_name?.includes('#member_')));
+    expect(pages.length).toBe(readers.length);
+    for (const page of pages) {
+      expect(page.collection_index).toBeUndefined();
+      expect(page.visible).toBe(page.property_bag?.['#visible']);
+      expect(page.bindings).toHaveLength(1);
+      expect(page.bindings![0]).toMatchObject({ binding_type: 'view', target_property_name: '#visible' });
+    }
+    expect(JSON.stringify(compiled.document)).not.toContain('#selection_mask');
   });
   it('retains the runtime of a root whose initial route is a published reference', () => {
     const Navigation = createStaticNavigation(createStackNavigator({ screens: { Foreign: 'other:entry' } }));

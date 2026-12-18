@@ -11,7 +11,7 @@ import type { JSX } from '../../jsx';
 import { allocate, type EntryEntry } from './allocate';
 import { COUNT_PREFIX, FLAG_OFF, FLAG_ON, LOOK_PREFIX } from './contract';
 import { debugDiff } from './debug';
-import { formLists } from './lists';
+import { formLists, indicatorTag } from './lists';
 import { rootOf } from '../index';
 import { transitionRoutes, transitionTag } from '../../components/transition';
 import { ContainerScreenError } from '../../core/types';
@@ -163,7 +163,8 @@ export const compiledValuesOf = (tree: JSX.Element, snapshot?: CompiledSnapshot)
       }
 
       const action = row.press?.props.__transition;
-      const tag = action === undefined ? listTag : listTag + transitionTag(actions?.indexOf(action) ?? -1);
+      const prefix = row.indicator?.props.visible ? indicatorTag(listTag) : listTag;
+      const tag = action === undefined ? prefix : prefix + transitionTag(actions?.indexOf(action) ?? -1);
       const label = row.label ? textValue(row.label, Number.MAX_SAFE_INTEGER) : '';
       const texture = row.icon ? textValue(row.icon, Number.MAX_SAFE_INTEGER) : undefined;
 

@@ -1,7 +1,7 @@
 import { DynamicText } from '../../../__fixtures__/DynamicText';
 import type { JSX } from '@bedrock-core/ui-runtime';
 import { SCROLL_RESERVE } from '@bedrock-core/ui-runtime/compile';
-import { Form, List, Panel, Screen as ScreenRoot, Scroll, Text, useState, Toggle } from '@bedrock-core/ui-runtime';
+import { Button, Form, List, Panel, Screen as ScreenRoot, Scroll, Text, useState, Toggle } from '@bedrock-core/ui-runtime';
 import { jsx } from '@bedrock-core/ui-runtime/jsx-runtime';
 import { describe, expect, it } from 'vitest';
 import { eachControl } from '../../../__fixtures__/helpers';
@@ -91,16 +91,40 @@ describe('carried visible on the action form', () => {
   it('wraps the subtree in a gate reading that entry', () => {
     const [gate] = gates(compiled.document);
 
-    expect(gate?.collection_name).toBeUndefined();
+    expect(gate?.collection_name).toBe('form_buttons');
+    expect(gate?.controls?.[0]?.gate).toMatchObject({
+      collection_index: 0, visible: '#visible', property_bag: { '#visible': true },
+      bindings: [{ binding_type: 'collection', binding_collection_name: 'form_buttons',
+        binding_name: "(#form_button_text = 't')", binding_name_override: '#visible', binding_condition: 'always' }],
+    });
+  });
 
-    const inner = gate?.controls?.[0]?.gate;
+  it('measures a responsive page against its parent once, keeping the press address separate', () => {
+    const Page = (): JSX.Element => ScreenRoot({ children: Panel({ width: '100%', height: '100%', children: [
+      Panel({ width: '100%', height: '100%', liveVisible: true, visible: false, children: [
+        Button({ width: 16, height: 16, onPress: () => {} }),
+      ] }),
+    ] }) });
+    const page = compileFormScreen(Page, { namespace: 'a', name: 'page' });
+    const [wrapper] = gates(page.document);
+    const gate = wrapper.controls?.[0]?.gate;
 
-    expect(inner?.collection_index).toBeUndefined();
-    expect(inner?.property_bag?.['#visible']).toBe(true);
-    expect(sourceOf(compiled.document, inner)).toMatchObject({ collection_index: 0, bindings: [
-      { binding_name: '#form_button_text', binding_collection_name: 'form_buttons' },
-    ] });
-    expect(JSON.stringify(inner?.bindings)).toContain("(not (#entry_value = 'f'))");
+    expect(wrapper.size).toEqual(['100%', '100%']);
+    expect(gate).toMatchObject({ size: ['100%', '100%'], collection_index: 1, property_bag: { '#visible': false } });
+    expect(Object.values(gate!.controls![0])[0].size).toEqual(['100%', '100%']);
+    expect(JSON.stringify(gate?.controls)).toContain('"collection_index":0');
+  });
+
+  it('applies parent padding once and keeps a fixed-height row collapsible', () => {
+    const Page = (): JSX.Element => ScreenRoot({ children: Panel({ width: '100%', height: '100%', padding: 4, children: [
+      Panel({ width: '100%', height: 28, liveVisible: true, children: Text({ children: 'ROW' }) }),
+    ] }) });
+    const [wrapper] = gates(compileFormScreen(Page, { namespace: 'a', name: 'row' }).document);
+    const gate = wrapper.controls?.[0]?.gate;
+
+    expect(wrapper.size).toEqual(['100% - 8px', '100%c']);
+    expect(gate?.size).toEqual(['100%', 28]);
+    expect(Object.values(gate!.controls![0])[0].size).toEqual(['100%', 28]);
   });
 
   it('bakes the fingerprint and the baked strings for debug', () => {
@@ -138,11 +162,11 @@ describe('carried visibility in an explicit stack', () => {
     expect(compiled.snapshot.vis).toHaveLength(1);
     expect(wrappers).toHaveLength(2);
     for (const wrapper of wrappers) {
-      expect(wrapper.collection_name).toBeUndefined();
+      expect(wrapper.collection_name).toBe('form_buttons');
       expect(wrapper.controls?.[0]?.gate).toMatchObject({
         visible: '#visible', property_bag: { '#visible': initial },
       });
-      expect(sourceOf(compiled.document, wrapper.controls?.[0]?.gate)?.collection_index).toBe(0);
+      expect(wrapper.controls?.[0]?.gate?.collection_index).toBe(0);
     }
     expect(rows.every(row => row.visible !== false)).toBe(true);
     expect(wrappers[1]?.controls?.[0]?.gate?.size).toEqual(direction === 'column' ? [100, 4] : [4, 80]);
@@ -362,12 +386,30 @@ describe('carriers on the modal', () => {
     expect(indices).toEqual([0, 1, 2]);
   });
 
-  it('gates the visible through its own custom_form row', () => {
-    const [gate] = gates(compiled.document);
+  it('reads the visibility flag directly on the modal stack child', () => {
+    const [wrapper] = gates(compiled.document);
 
-    expect(gate?.collection_name).toBeUndefined();
-    expect(sourceOf(compiled.document, gate?.controls?.[0]?.gate)).toMatchObject({ collection_index: 2, bindings: [
-      { binding_name: '#custom_text', binding_collection_name: 'custom_form' },
+    expect(wrapper?.collection_name).toBe('custom_form');
+    expect(wrapper?.controls?.[0]?.gate).toMatchObject({
+      collection_index: 2, visible: '#visible', property_bag: { '#visible': true },
+      bindings: [{ binding_type: 'collection', binding_collection_name: 'custom_form',
+        binding_name: "(#custom_text = 't')", binding_name_override: '#visible', binding_condition: 'always' }],
+    });
+  });
+
+  it('keeps a native toggle outside the visibility row and reads its flag as a boolean', () => {
+    const Field = (): JSX.Element => Form({ children: Panel({ children: [
+      Panel({ liveVisible: true, visible: false, children: jsx(Toggle, { name: 'sound' }) }),
+      Form.Button({ type: 'submit', label: 'Save' }),
+    ] }) });
+    const modal = compileFormScreen(Field, { namespace: 'a', name: 'modal_toggle' });
+    const [wrapper] = gates(modal.document);
+    const gate = wrapper?.controls?.[0]?.gate;
+
+    expect(wrapper?.collection_name).toBeUndefined();
+    expect(gate?.bindings).toMatchObject([{ binding_type: 'view', source_property_name: '#visible' }]);
+    expect(sourceOf(modal.document, gate)).toMatchObject({ bindings: [
+      { binding_name: "(#custom_text = 't')", binding_collection_name: 'custom_form', binding_name_override: '#visible' },
     ] });
   });
 });

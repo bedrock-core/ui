@@ -360,6 +360,28 @@ describe('screen transitions', () => {
     expect(() => values(['missing'])).toThrow('missing from the screen actions');
   });
 
+  it('reads one row indicator without allocating a button or losing the row transition', () => {
+    const app = (items: boolean[]) => () => (
+      <Screen transitions={transitions}>
+        <Panel><List items={items} row={selected => (
+          <Panel width={82} height={20}>
+            <Panel width={82} height={20} position="absolute" background="active" visible={selected} liveVisible />
+            <Button width={82} height={20} transition="next" onPress={() => {}}><Text>Go</Text></Button>
+          </Panel>
+        )} /></Panel>
+      </Screen>
+    );
+    const menu = compileFormScreen(app([]), spec);
+    const owner = playerOwner({ id: 'travel' } as Player);
+    const { values } = compiledValuesOf(buildScreenOnce(app([false, true]), owner), menu.snapshot);
+    const row = Object.values(menu.document).find(control => typeof control === 'object' && '$tag' in control && control.$tag === '§0§r');
+    const json = JSON.stringify(row);
+
+    expect(values).toEqual(['§0§r§1§rGo', '§r§0§r§1§rGo']);
+    expect(json).toContain("(('%.9s' * #form_button_text) = '§r§0§r')");
+    expect(json).toContain("((('%.12s' * #form_button_text) = '§0§r§1§r') or (('%.15s' * #form_button_text) = '§r§0§r§1§r'))");
+  });
+
   it('rejects invalid names, dimensions, and impossible button actions', () => {
     const compile = (config?: ScreenTransitions, action = 'next') => compileFormScreen(() => (
       <Screen transitions={config}><Panel><Button width={32} height={20} transition={action} onPress={() => {}} /></Panel></Screen>

@@ -72,10 +72,11 @@ export function sliderValueBindings({ min, max, step }: SliderValueRange): Bindi
 
   // Bounded binary quotients keep every displayed digit an integer.
   quotient('#whole', '#magnitude', factor, Math.floor(Math.max(Math.abs(min), Math.abs(max))));
-  view(`(#magnitude - (#whole * ${factor}))`, '#remaining_0');
   const digits: string[] = [];
 
-  for (let digit = 0; digit < precision; digit++) {
+  if (precision > 0) { view(`(#magnitude - (#whole * ${factor}))`, '#remaining_0'); }
+
+  for (let digit = 0; digit < precision - 1; digit++) {
     const place = 10 ** (precision - digit - 1);
     const name = `#digit_${digit}`;
 
@@ -83,6 +84,9 @@ export function sliderValueBindings({ min, max, step }: SliderValueRange): Bindi
     view(`(#remaining_${digit} - (${name} * ${place}))`, `#remaining_${digit + 1}`);
     digits.push(name);
   }
+
+  // The final remainder is already in [0, 9]. Use it directly to bound the view binding chain.
+  if (precision > 0) { digits.push(`#remaining_${precision - 1}`); }
 
   // A reset prefix keeps decimal output typed as text in the native expression reader.
   view(`(('§rvalue-' + #negative + 'x' + #whole${digits.length > 0 ? ' + \'.\' + ' + digits.join(' + ') : ''}) - 'value-0x' - 'value-falsex' - 'value' - '1x' - 'truex')`, '#shown');

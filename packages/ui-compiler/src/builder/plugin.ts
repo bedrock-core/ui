@@ -338,7 +338,7 @@ export function ui(options: UiOptions = {}): BuildPlugin {
               throw new Error('Invalid UI registration module: ' + id);
             }
 
-            return { app: { app: group.app, compiled: group.compiled }, manifest: {}, source: group.source, registration,
+            return { app: { app: group.app, compiled: group.compiled, definition: group.definition }, manifest: {}, source: group.source, registration,
               languages: group.languages, defaultLocale: group.defaultLocale };
           });
 

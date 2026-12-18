@@ -127,13 +127,13 @@ export const entryGate = (collection: string, address: number, initial: boolean,
 };
 
 /** Read data without putting native controls inside a collection item. */
-export const entrySource = (name: string, address: number, initial: string, ctx: Emit): string => {
+export const entrySource = (name: string, address: number, reader: Control, ctx: Emit): string => {
   const source = `${ctx.ns}_${name}_value`;
 
   (ctx.rootControls ??= []).push({ [`${source}_host`]: {
     type: 'stack_panel', orientation: 'vertical', size: [0, 0], ...topLeft, collection_name: ctx.collection,
     controls: [{ [source]: { type: 'panel', size: [0, 0], ...topLeft, collection_index: address,
-      property_bag: { [ENTRY_PROPERTY]: initial }, bindings: [entryValueBinding(ENTRY_PROPERTY, ctx.collection)],
+      ...reader,
     } }],
   } });
 

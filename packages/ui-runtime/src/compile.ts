@@ -87,7 +87,7 @@ export { SCROLL_GUTTER, SCROLL_RESERVE, SCROLL_SLOT_TYPE, SCROLL_TRACK_WIDTH, SC
 export { SWAP_LOOK_SLOT_TYPE, SWAP_SLOT_TYPE } from './components/Swap';
 export type { SwapState } from './components/Swap';
 export { FACTORY_LIST_TYPE, LIST_SLOT_TYPE, listCapacity, listCount } from './components/List';
-export { factoryList, formLists } from './hosts/form/lists';
+export { factoryList, formLists, indicatorTag } from './hosts/form/lists';
 export { isForeignSlot, SLOT_CELL, SLOT_TYPE, slotInteractive, slotRole, slotSource } from './components/Slot';
 export type { SlotSource } from './components/Slot';
 export { SLOT_GRID_TYPE, slotGridConfig } from './components/SlotGrid';

@@ -33,7 +33,7 @@ export const listDefinition: NodeDefinition<ListNode> = {
     const gap = typeof style === 'object' && style ? num(Reflect.get(style, 'gap'), 0) : 0;
 
     if (template) {
-      for (const field of [template.press, template.label, template.icon]) {
+      for (const field of [template.press, template.label, template.icon, template.indicator]) {
         if (field) { field.props.__collectionField = true; }
       }
     }

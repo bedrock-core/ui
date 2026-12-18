@@ -1,6 +1,6 @@
-import { FORM_COLLECTION, FORM_DETAILS_BINDING } from '@bedrock-core/ui-runtime/compile';
+import { FORM_COLLECTION, FORM_DETAILS_BINDING, indicatorTag } from '@bedrock-core/ui-runtime/compile';
 import { ControlIndex } from '../../control-index';
-import { pressObservers } from '../../client-press';
+import { pressObservers, rowPrefix } from '../../client-press';
 import type { Binding, ControlEntry } from '../../jsonui';
 import { collectKind } from '../../nodes';
 import type { ListNode } from '../../nodes/primitives/list';
@@ -20,6 +20,26 @@ export function collectionStack(node: ListNode, tag: string, entry: ControlEntry
   const name = node.name + '_row';
   const bytes = tag.length / 2 * 3;
   const index = new ControlIndex({ namespace: ctx.ns, [name]: template });
+  const tags = [tag];
+  const indicator = collectKind(node, 'panel').find(panel => panel.collectionIndicator);
+  let visible = `(('%.${String(bytes)}s' * #form_button_text) = $tag)`;
+
+  if (indicator) {
+    const marked = indicatorTag(tag);
+    const match = rowPrefix(marked);
+
+    tags.push(marked);
+    visible = `(${visible} or ${match})`;
+    index.replace(indicator.name, (face) => {
+      const panel = entryControl(face);
+
+      panel.visible = '#visible';
+      panel.property_bag = { '#visible': false };
+      panel.bindings = [{ ...FORM_DETAILS_BINDING }, read(match, '#visible')];
+
+      return face;
+    });
+  }
 
   for (const label of collectKind(node, 'text')) {
     if (label.collection) { index.replace(label.name, face => collectionField(face, 'label')); }
@@ -41,7 +61,7 @@ export function collectionStack(node: ListNode, tag: string, entry: ControlEntry
       ];
       press.bindings = [{ ...FORM_DETAILS_BINDING }];
 
-      if (button.pressEvents) { press.controls!.push(...pressObservers(button.pressEvents, tag)); }
+      if (button.pressEvents) { press.controls!.push(...pressObservers(button.pressEvents, tags)); }
 
       return face;
     });
@@ -49,7 +69,7 @@ export function collectionStack(node: ListNode, tag: string, entry: ControlEntry
 
   ctx.defs[name] = {
     ...template, $tag: tag,
-    bindings: [{ ...FORM_DETAILS_BINDING }, read(`(('%.${String(bytes)}s' * #form_button_text) = $tag)`, '#visible')],
+    bindings: [{ ...FORM_DETAILS_BINDING }, read(visible, '#visible')],
   };
 
   delete stack.controls;

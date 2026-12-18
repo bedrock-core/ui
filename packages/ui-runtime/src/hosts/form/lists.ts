@@ -13,8 +13,13 @@ export interface FactoryRow {
   label?: JSX.Element;
   icon?: JSX.Element;
   press?: JSX.Element;
+  indicator?: JSX.Element;
   shape: string;
 }
+
+// List tags start with a hex colour. A leading reset distinguishes rows with
+// a visible indicator without changing the displayed label or its formatting.
+export const indicatorTag = (tag: string): string => '§r' + tag;
 
 interface FactoryList {
   tag: string;
@@ -46,8 +51,17 @@ function readRow(root: JSX.Element): FactoryRow {
       return;
     }
 
-    if (type === FACTORY_LIST_TYPE || props.__clientText || props.__clientTexture || props.liveVisible) {
+    if (type === FACTORY_LIST_TYPE || props.__clientText || props.__clientTexture) {
       throw new ContainerScreenError('A runtime List row cannot nest lists or carry additional live fields.');
+    }
+
+    if (props.liveVisible) {
+      if (row.indicator || type !== PANEL_TYPE || childElements(props.children).length || !props.background) {
+        throw new ContainerScreenError('A runtime List row supports one liveVisible background Panel without children.');
+      }
+
+      row.indicator = node;
+      row.shape += 'v';
     }
 
     if (buttonCell(node)) {

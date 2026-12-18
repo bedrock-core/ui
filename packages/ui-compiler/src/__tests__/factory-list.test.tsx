@@ -157,6 +157,23 @@ describe('action form lists', () => {
     expect(() => compileFormScreen(invalid, spec)).toThrow('one text field');
   });
 
+  it('rejects a second visibility flag or a live container in a factory row', () => {
+    const invalid = (nested: boolean) => () => (
+      <Screen>
+        <Panel><List items={['a']} row={name => (
+          <Panel height={20}>
+            <Panel background="active" liveVisible visible={true}>{nested ? <Text>{name}</Text> : undefined}</Panel>
+            {nested ? undefined : <Panel background="other" liveVisible visible={false} />}
+          </Panel>
+        )} /></Panel>
+      </Screen>
+    );
+
+    for (const nested of [true, false]) {
+      expect(() => compileFormScreen(invalid(nested), spec)).toThrow('one liveVisible background Panel without children');
+    }
+  });
+
   it('keeps fixed client rows free of factory entries and BP callbacks', () => {
     // The JSX transform has already proved both items constant.
     const data = { __fixedItems: true, items: ['One', 'Two'] };

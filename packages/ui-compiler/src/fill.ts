@@ -31,22 +31,31 @@ import { ControlIndex } from './control-index';
 import { groupRootHelpers } from './traversal';
 import { type FlowPanel, flowPanel, flowPanels } from './flow';
 import { type FaceDocument, SCREEN_DEFINITION } from './face';
-import type { Control, ControlEntry, Document } from './jsonui';
+import type { Control, ControlEntry, Document, Measure } from './jsonui';
 import { childrenOf } from './nodes';
 import { entryControl, placementOf } from './nodes/utils/shared';
 import type { Emit, HostEmit, IrNode, Socket } from './nodes/utils/types';
 
 const isControl = (value: Document[string]): value is Control => typeof value !== 'string' && !('modifications' in value);
 
-/**
- * The placement a mechanism keeps. A gate's wrapper is sized to what it holds
- * so a stack can fold it, and the size it must keep is its gate's.
- */
+/** A folding gate owns fixed dimensions. When it fills a responsive wrapper,
+ * the wrapper owns that axis of the face's placement. */
 const kept = (socket: Socket, entry: ControlEntry): Record<string, unknown> => {
   const control = entryControl(entry);
   const gate = socket.kind === 'visible' ? control.controls?.[0]?.gate : undefined;
 
-  return placementOf(gate === undefined ? control : { ...control, size: gate.size });
+  if (gate === undefined) { return placementOf(control); }
+
+  const size = gate.size;
+  const wrapper = control.size;
+
+  if (Array.isArray(size) && Array.isArray(wrapper) && !('inputFill' in socket.node && socket.node.inputFill)) {
+    const axis = (i: 0 | 1): Measure => size[i] === '100%' && wrapper[i] !== '100%c' ? wrapper[i] : size[i];
+
+    return placementOf({ ...control, size: [axis(0), axis(1)] });
+  }
+
+  return placementOf({ ...control, size });
 };
 
 /**
