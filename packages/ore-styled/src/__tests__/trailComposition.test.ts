@@ -49,17 +49,17 @@ describe('a trail collapses from the middle', () => {
 });
 
 describe('a composed trail', () => {
-  const published: Record<string, string> = { 'addon.name': 'Economy', 'core.scope.server.label': 'Server' };
+  const published: Record<string, string> = { 'addon.name': 'Economy', 'core.scope.world.label': 'World' };
   const resolve = (key: string): string | undefined => published[key];
 
   it('travels as one message, a part per segment', () => {
-    const message = trailText(['addon.name', 'core.scope.server.label'], resolve);
+    const message = trailText(['addon.name', 'core.scope.world.label'], resolve);
 
     expect(message.rawtext).toEqual([
       { text: '§0' },
       { translate: 'addon.name' },
       { text: '§8 > §0' },
-      { translate: 'core.scope.server.label' },
+      { translate: 'core.scope.world.label' },
     ]);
   });
 
