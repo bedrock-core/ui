@@ -1,5 +1,17 @@
 # @bedrock-core/ore-styled
 
+## 0.13.0
+
+### Minor Changes
+
+- [`e3b08cd`](https://github.com/bedrock-core/ui/commit/e3b08cdbcc0747f65a6e2739dbfe7e065fab5a9e) Thanks [@drav0011](https://github.com/drav0011)! - Use `route` on Link and MenuRow for required local navigation, or `to` for an imported screen or destination key. Flat recent-history stacks can mount reading pages on demand. Server navigation supports named arrivals and `resetHistory` for a fresh root. Navigation adapters use weak references so the cache can release inactive services. Header controls use 16 × 16 icons and the shared theme includes window button textures.
+
+### Patch Changes
+
+- Updated dependencies [[`e3b08cd`](https://github.com/bedrock-core/ui/commit/e3b08cdbcc0747f65a6e2739dbfe7e065fab5a9e), [`e3b08cd`](https://github.com/bedrock-core/ui/commit/e3b08cdbcc0747f65a6e2739dbfe7e065fab5a9e)]:
+  - @bedrock-core/ui-runtime@0.17.0
+  - @bedrock-core/navigation@0.16.0
+
 ## 0.12.0
 
 ### Minor Changes
