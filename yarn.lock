@@ -246,7 +246,7 @@ __metadata:
   resolution: "@bedrock-core/builder-generator@npm:1.0.0-beta.1"
   peerDependencies:
     "@bedrock-core/builder": ^1.0.0-beta.1
-  checksum: 10c0/fa097c86d84479f4cbf2c137bdb8fe05e433df3d06a84de2e959e48a2b7f09fde95eb1f8f3bf828c3420ed6debffb91c47d3bd146bee073d93fca0ce80053d1e
+  checksum: 10c0/f5ecd535a8db094d963ee9317adfa0ce4ef61a8473b77af1db8b3b00f0aaacfb89717bcbb7d61bf9600df2d147b36eef4c819b692f1d3db741eff352727a29c5
   languageName: node
   linkType: hard
 
@@ -275,7 +275,7 @@ __metadata:
     rolldown: "npm:1.4.0"
   bin:
     bc-builder: dist/src/cli.js
-  checksum: 10c0/75949ba695aeba680c3a75e3d137a82d3c3a9e2a41fb72fa3db8fdce3cf73b4d70efebdedefa46ed36748ca139a1f789b13e5380ee2020093dbd0eeba4195b50
+  checksum: 10c0/f6a92b063fa3bd418682415035bd622ada3b04fdece398320a60f39e29f4f5bd673e257e55dc9549c9651712499b02435152e5a71dab01b472a266073e6a79c5
   languageName: node
   linkType: hard
 
@@ -300,7 +300,7 @@ __metadata:
   peerDependenciesMeta:
     "@bedrock-core/builder":
       optional: true
-  checksum: 10c0/bfff6f1dc5355e051a6704e13ead10fcc02bde02e7fa0e93614a289255f5a79f6adca6f069832382081fe536e29ab6f70d81ceea0a3721ab7e36ab57b97533ca
+  checksum: 10c0/29f0d60a1791a8b7fdb34c94f2713a958b7887e512424c429f322e5e43279b2876da89a9aa612af726c9fb904f4c4ffd08e0eed8b3b452ea79ee848f39fdb725
   languageName: node
   linkType: hard
 
@@ -377,7 +377,7 @@ __metadata:
   peerDependencies:
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26
-  checksum: 10c0/2904fabd15f008441ae4b2b0df5a231164ae84cc966aef892d959ab7be44ec8a1526e29f97c01444fd327fad136d225a801977db2e9b837892786df3e82dae1b
+  checksum: 10c0/ca50015ab54c52f6d19fe4c3339df40ace1e6a9c130d44ab02547e0fd265a3780a7d14f64a5152624ca39c771c57e3757962a55ac4c57b6f21d492c6721a7aff
   languageName: node
   linkType: hard
 
@@ -389,7 +389,7 @@ __metadata:
   peerDependencies:
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26
-  checksum: 10c0/2fc6eff3eef5ee24f40b208417900bf03eeedf7de8c0d26b0595b4deb85ce024687a2d01984bcd76bc42b759f02b7422e36c0d36cd395e252d222a6dc874698e
+  checksum: 10c0/d0b07808facc2bace0c5e015a24cab2a048bc2e5ee7e566229ab14659958404591234bb5be0bbed0e5b6a665d09f4fca05cf0e788d7e547b4a29435de34cc5c4
   languageName: node
   linkType: hard
 
