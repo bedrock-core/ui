@@ -1,5 +1,18 @@
 # @bedrock-core/ui-compiler
 
+## 0.5.0
+
+### Minor Changes
+
+- [`e3b08cd`](https://github.com/bedrock-core/ui/commit/e3b08cdbcc0747f65a6e2739dbfe7e065fab5a9e) Thanks [@drav0011](https://github.com/drav0011)! - Compile resource pack screens with `ui()` from `@bedrock-core/ui-compiler`. Declare apps in `scripts/**/*.ui.ts` in a linked behavior pack or `ui/**/*.ui.ts` in the resource pack. Screen contributions can supply a static `definition` to shape their compiled and runtime screens. Import the in-memory compiler from `@bedrock-core/ui-compiler/compiler`. Forms and container screens fill their viewport and validate layout at 320 × 210.
+  
+  Use `useClientState` for local choices and named slide, fade and resize transitions for client presses and server handoffs. Lists compile known items, repeat an action form template for runtime data or reserve slots with `max`. A runtime list row can show a selection marker with one childless background `Panel` using `liveVisible`. Detect runtime texture dependencies and bind translations to the owning screen.
+
+### Patch Changes
+
+- Updated dependencies [[`e3b08cd`](https://github.com/bedrock-core/ui/commit/e3b08cdbcc0747f65a6e2739dbfe7e065fab5a9e)]:
+  - @bedrock-core/ui-runtime@0.17.0
+
 ## 0.4.0
 
 ### Minor Changes
