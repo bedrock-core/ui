@@ -268,14 +268,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@bedrock-core/builder@npm:1.0.0-beta.1":
-  version: 1.0.0-beta.1
-  resolution: "@bedrock-core/builder@npm:1.0.0-beta.1"
+"@bedrock-core/builder@npm:1.0.0-beta.2":
+  version: 1.0.0-beta.2
+  resolution: "@bedrock-core/builder@npm:1.0.0-beta.2"
   dependencies:
     rolldown: "npm:1.4.0"
   bin:
     bc-builder: dist/src/cli.js
-  checksum: 10c0/f6a92b063fa3bd418682415035bd622ada3b04fdece398320a60f39e29f4f5bd673e257e55dc9549c9651712499b02435152e5a71dab01b472a266073e6a79c5
+  checksum: 10c0/243ed85f7108514a87939a9245a4b671b4aecc5c85fe34031fdd7e1197fdae9c86ca508c34bdabdd43ae05ed0d8f56d53bcb5cd36945b73003cbcfda597ccdb8
   languageName: node
   linkType: hard
 
@@ -397,7 +397,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bedrock-core/ui-compiler@workspace:packages/ui-compiler"
   dependencies:
-    "@bedrock-core/builder": "npm:1.0.0-beta.1"
+    "@bedrock-core/builder": "npm:1.0.0-beta.2"
     "@bedrock-core/builder-generator": "npm:1.0.0-beta.1"
     "@bedrock-core/flexbox": "workspace:*"
     "@bedrock-core/i18n": "npm:^0.4.0"
@@ -412,7 +412,7 @@ __metadata:
     typescript-native: "npm:typescript@7.1.0-beta"
     vitest: "npm:*"
   peerDependencies:
-    "@bedrock-core/builder": ^1.0.0-beta.1
+    "@bedrock-core/builder": ^1.0.0-beta.2
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26
@@ -450,7 +450,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bedrock-core/ui@workspace:."
   dependencies:
-    "@bedrock-core/builder": "npm:1.0.0-beta.1"
+    "@bedrock-core/builder": "npm:1.0.0-beta.2"
     "@bedrock-core/flexbox": "workspace:*"
     "@bedrock-core/i18n": "npm:^0.4.0"
     "@bedrock-core/navigation": "workspace:*"
@@ -479,7 +479,7 @@ __metadata:
     typescript-native: "npm:typescript@7.1.0-beta"
     vitest: "npm:*"
   peerDependencies:
-    "@bedrock-core/builder": ^1.0.0-beta.1
+    "@bedrock-core/builder": ^1.0.0-beta.2
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0"
     "@minecraft/server-ui": "*"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26

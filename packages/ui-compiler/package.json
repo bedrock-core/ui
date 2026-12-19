@@ -90,7 +90,7 @@
 		"typescript-native": "npm:typescript@7.1.0-beta"
 	},
 	"devDependencies": {
-		"@bedrock-core/builder": "1.0.0-beta.1",
+		"@bedrock-core/builder": "1.0.0-beta.2",
 		"@bedrock-core/builder-generator": "1.0.0-beta.1",
 		"@bedrock-core/navigation": "workspace:*",
 		"@minecraft/common": "*",
@@ -102,7 +102,7 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
-		"@bedrock-core/builder": "^1.0.0-beta.1",
+		"@bedrock-core/builder": "^1.0.0-beta.2",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0 || >=2.13.0-0",
 		"@minecraft/server-ui": "*",
 		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26"
