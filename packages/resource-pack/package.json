@@ -3,7 +3,7 @@
 	"version": "1.0.1",
 	"private": true,
 	"description": "Shared UI textures for @bedrock-core addons",
-	"packageManager": "yarn@4.16.0",
+	"packageManager": "yarn@4.19.0",
 	"engines": {
 		"node": ">=26.15.1"
 	},
@@ -23,9 +23,9 @@
 		"@eslint/js": "10.0.1",
 		"@eslint/json": "1.2.0",
 		"@stylistic/eslint-plugin": "5.10.0",
-		"eslint": "10.3.0",
-		"eslint-plugin-minecraft-linting": "2.0.12",
+		"eslint": "10.17.0",
+		"eslint-plugin-minecraft-linting": "2.0.13",
 		"typescript": "6.0.3",
-		"typescript-eslint": "8.59.2"
+		"typescript-eslint": "8.76.0"
 	}
 }
