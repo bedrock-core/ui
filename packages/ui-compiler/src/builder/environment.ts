@@ -8,6 +8,7 @@ export const uiCompilerSourceRoot = fileURLToPath(new URL('../', source));
 export const uiCompileEntry = fileURLToPath(new URL('./compile.ts', source));
 
 export const uiModuleEnvironment = {
+  minecraft: true,
   fallbackModules: Object.fromEntries([
     '@bedrock-core/ui', '@bedrock-core/ui/jsx-runtime', '@bedrock-core/ui/jsx-dev-runtime',
     '@bedrock-core/ui-runtime', '@bedrock-core/ui-runtime/compile',
@@ -20,7 +21,6 @@ export const uiModuleEnvironment = {
   })),
   aliases: {
     '@minecraft/server': fileURLToPath(new URL('./server.ts', source)),
-    '@minecraft/server-ui': fileURLToPath(new URL('./server-ui.ts', source)),
   },
 };
 

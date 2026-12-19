@@ -7,7 +7,7 @@ const source = fileURLToPath(new URL('../src/builder/', import.meta.url));
 const output = fileURLToPath(new URL('../dist/builder/', import.meta.url));
 
 for (const name of await readdir(source, { recursive: true })) {
-  if (!name.endsWith('.ts') || name === 'compile.ts' || name === 'server-ui.ts') { continue; }
+  if (!name.endsWith('.ts') || name === 'compile.ts') { continue; }
 
   const file = join(source, name);
   const target = join(output, relative(source, file).replace(/\.ts$/, '.js'));
