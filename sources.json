@@ -2,15 +2,15 @@
   "bds": {
     "repository": "https://github.com/Bedrock-OSS/BDS-Versions",
     "branch": "main",
-    "commit": "0000000000000000000000000000000000000000"
+    "commit": "59184b5a5ea79c928bad9b5741ecfba9844bfac6"
   },
   "npm": {
-    "@minecraft/common": "0",
-    "@minecraft/server": "0",
-    "@minecraft/server-ui": "0",
-    "@minecraft/vanilla-data": "0"
+    "@minecraft/common": "1790805433716",
+    "@minecraft/server": "1797362086026",
+    "@minecraft/server-ui": "1797362234134",
+    "@minecraft/vanilla-data": "1796836266290"
   },
   "releases": {
-    "Mojang/bedrock-samples": "0"
+    "Mojang/bedrock-samples": "1796901501000"
   }
 }
