@@ -1,5 +1,13 @@
 # @bedrock-core/ui-compiler
 
+## 0.5.1
+
+### Patch Changes
+
+- [`7b8f432`](https://github.com/bedrock-core/ui/commit/7b8f432e72c1dacfd51718bde5d3a4b8053b4455) Thanks [@drav0011](https://github.com/drav0011)! - Use Builder's generated Minecraft evaluation environment for screen compilation and retain in-memory container implementations.
+- Updated dependencies []:
+  - @bedrock-core/ui-runtime@0.17.1
+
 ## 0.5.0
 
 ### Minor Changes
