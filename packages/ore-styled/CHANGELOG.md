@@ -1,5 +1,11 @@
 # @bedrock-core/ore-styled
 
+## 0.14.0
+
+### Minor Changes
+
+- [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0) Thanks [@drav0011](https://github.com/drav0011)! - Add a square IconButton for back, close, minimize, maximize and custom state textures.
+
 ## 0.13.0
 
 ### Minor Changes
