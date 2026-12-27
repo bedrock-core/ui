@@ -1,5 +1,11 @@
 # @bedrock-core/ui-runtime
 
+## 0.17.2
+
+### Patch Changes
+
+- [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0) Thanks [@drav0011](https://github.com/drav0011)! - Show slider values and the selected dropdown option as soon as a modal opens, with the option list closed. Each slider and dropdown takes one more `custom_form` row. Dropdown options resolve translation keys, and `Dropdown`'s `currentColor` takes one color code.
+
 ## 0.17.1
 
 No changes in this release.

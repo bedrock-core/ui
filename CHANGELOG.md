@@ -1,5 +1,15 @@
 # @bedrock-core/ui
 
+## 0.17.2
+
+### Patch Changes
+
+- Updated dependencies [[`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0), [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0), [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0), [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0)]:
+  - @bedrock-core/ui-compiler@0.5.2
+  - @bedrock-core/ui-runtime@0.17.2
+  - @bedrock-core/ore-styled@0.14.0
+  - @bedrock-core/navigation@0.16.2
+
 ## 0.17.1
 
 ### Patch Changes

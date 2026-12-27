@@ -1,5 +1,17 @@
 # @bedrock-core/ui-compiler
 
+## 0.5.2
+
+### Patch Changes
+
+- [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0) Thanks [@drav0011](https://github.com/drav0011)! - A modal form with transitions takes the first action after it opens.
+
+- [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0) Thanks [@drav0011](https://github.com/drav0011)! - Show slider values and the selected dropdown option as soon as a modal opens, with the option list closed. Each slider and dropdown takes one more `custom_form` row. Dropdown options resolve translation keys, and `Dropdown`'s `currentColor` takes one color code.
+
+- [`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0) Thanks [@drav0011](https://github.com/drav0011)! - A screen with an exit slide moves only as the client pops it, so a pressed button stays under the pointer. A press arms how its screen leaves (another direction, a resize or nothing), and every other way out uses the exit slide.
+- Updated dependencies [[`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0)]:
+  - @bedrock-core/ui-runtime@0.17.2
+
 ## 0.5.1
 
 ### Patch Changes

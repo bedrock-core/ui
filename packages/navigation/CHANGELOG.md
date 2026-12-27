@@ -1,5 +1,12 @@
 # @bedrock-core/navigation
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies [[`f8cf193`](https://github.com/bedrock-core/ui/commit/f8cf1931c677d136efaf827b96de21a3abac98a0)]:
+  - @bedrock-core/ui-runtime@0.17.2
+
 ## 0.16.1
 
 ### Patch Changes
