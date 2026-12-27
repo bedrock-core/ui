@@ -1,6 +1,9 @@
 export { Button } from './Button';
 export type { ButtonProps, ButtonVariant } from './Button';
 
+export { IconButton } from './IconButton';
+export type { ButtonIcon, IconButtonProps } from './IconButton';
+
 export { Checkbox } from './Checkbox';
 export type { CheckboxProps } from './Checkbox';
 

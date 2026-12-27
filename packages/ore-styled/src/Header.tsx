@@ -1,8 +1,8 @@
 /** @jsxImportSource @bedrock-core/ui-runtime */
 import type { ControlProps, JSX, PressEvent } from '@bedrock-core/ui-runtime';
-import { Button, Image, Panel, Text } from '@bedrock-core/ui-runtime';
+import { Image, Panel, Text } from '@bedrock-core/ui-runtime';
 import type { DestinationKey } from '@bedrock-core/navigation';
-import { Link } from '@bedrock-core/navigation';
+import { IconButton } from './IconButton';
 import { Form } from './Form/Form';
 import type { DisplayText } from '@bedrock-core/i18n';
 import { theme } from './tokens';
@@ -86,13 +86,13 @@ export function Header({ title, breadcrumbs, trail, onBack, backTo, backReplace,
             </Form.Button>
           )
         : backTo !== undefined || back === true
-          ? <Link width={h.iconSize} height={h.iconSize} background={h.textures.back} backgroundHover={h.textures.backHover} backgroundPressed={h.textures.backPressed} {...backTo === undefined ? { back: true } : { to: backTo, ...backReplace === true ? { replace: true } : {} }} />
+          ? <IconButton icon={'back'} {...backTo === undefined ? { back: true } : { to: backTo, ...backReplace === true ? { replace: true } : {} }} />
           : onBack
-            ? <Button testName={'Back'} width={h.iconSize} height={h.iconSize} background={h.textures.back} backgroundHover={h.textures.backHover} backgroundPressed={h.textures.backPressed} onPress={onBack} />
+            ? <IconButton icon={'back'} testName={'Back'} onPress={onBack} />
             : <Panel width={h.iconSize} height={h.iconSize} />}
       <Trail {...shown} flexGrow={1} flexShrink={1} />
       {onClose
-        ? <Button testName={'Close'} width={h.iconSize} height={h.iconSize} background={h.textures.close} backgroundHover={h.textures.closeHover} backgroundPressed={h.textures.closePressed} onPress={onClose} />
+        ? <IconButton icon={'close'} testName={'Close'} onPress={onClose} />
         // As wide as the control opposite it, so the trail is centred on the bar
         // rather than on what is left over beside a wider back control.
         : <Panel width={cancel === undefined ? h.iconSize : CANCEL_WIDTH} height={h.iconSize} />}

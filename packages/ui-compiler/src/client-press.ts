@@ -5,7 +5,7 @@ import type { ButtonMapping, Control, ControlEntry } from './jsonui';
 export const animationPressEvent = (namespace: string, id: string): string => `button.${namespace}_animation_press_${id}`;
 
 /** Leave focus, the collection index and submission on the native button. */
-export interface PressSignal { event: string; row?: number; reset?: string }
+export interface PressSignal { event: string; row?: number; reset?: string; clear?: string }
 
 function observerButton(event: string, mapping: 'pressed' | 'global' = 'pressed'): Control {
   return {
@@ -19,8 +19,11 @@ export function rowPrefix(prefix: string): string {
 }
 
 export function pressObservers(signals: readonly PressSignal[], listTags?: readonly string[]): ControlEntry[] {
-  return signals.map(({ event, row }, index) => {
+  return signals.map(({ event, row, clear }, index) => {
     const observer = observerButton(event);
+
+    // A child hears the press before its parent, so what an earlier press armed is cleared first.
+    if (clear !== undefined) { observer.controls = [{ clear: observerButton(clear) }]; }
 
     if (row !== undefined && listTags !== undefined) {
       const action = transitionTag(row);

@@ -95,9 +95,12 @@ describe('compiling a modal screen', () => {
     ] }) });
     const result = compileFormScreen(Fractional, { namespace: 'a', name: 'fractional_slider' });
 
-    expect(result.document['slider_value_0@core_ui_form_components.slider_value_label']).toMatchObject({
-      property_bag: { '#raw': '', '#shown': '', '#whole': 0, '#digit_0': 0, '#negative': 0 },
-    });
+    expect(result.document['slider_value_0']).toMatchObject({ controls: [
+      { 'shown@core_ui_form_components.slider_value_label': {
+        property_bag: { '#raw': '', '#shown': '', '#whole': 0, '#digit_0': 0, '#negative': 0 },
+      } },
+      { opening: { controls: [{ cell: { collection_index: 1 } }] } },
+    ] });
     const mounts: Control[] = [];
     eachControl(result.document, (name, control) => {
       if (name === 'field@core_ui_form_components.slider_body') { mounts.push(control); }
@@ -142,8 +145,18 @@ describe('compiling a modal screen', () => {
 
     expect(fields).toHaveLength(1);
     expect(fields[0]).toMatchObject({ $current_font_type: 'MinecraftTen', $current_font_scale: 1.5,
-      $current_color: '§e', $current_offset: [12, 3],
+      $current_color: [1, 1, 0x55 / 255], $current_offset: [12, 3],
       $static_texture: 'rest', $hover_texture: 'over', $pressed_texture: 'open', $locked_texture: 'locked' });
+  });
+
+  it('refuses a closed dropdown colour the label cannot take as its own', () => {
+    const Styled = (): JSX.Element => Form({ children: Panel({ width: 240, height: 160, children: [
+      jsx(Dropdown as unknown as FunctionComponent, { name: 'choice', width: 160, height: 24, currentColor: '§l§0',
+        children: [Option({ value: 'a', label: 'A' })] }),
+      Form.Button({ type: 'submit' }),
+    ] }) });
+
+    expect(() => compileFormScreen(Styled, { namespace: 'a', name: 'closed_code' })).toThrow(/one color code/);
   });
 
   it('compiles a lowered field', () => {
@@ -329,7 +342,6 @@ describe('compiling a modal screen', () => {
     // row's open-state channel — the only gate a compiled row can offer.
     expect(router?.collection_index).toBe(1);
     expect(router?.$compiled).toBe(true);
-    expect(router?.$open_gate).toBe('#custom_dropdown');
     expect(router?.$popup_texture).toBe('mine/popup');
     expect(Array.isArray(router?.$popup_size)).toBe(true);
 

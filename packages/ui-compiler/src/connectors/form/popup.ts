@@ -21,14 +21,9 @@ export interface Popup {
 /**
  * One popup per dropdown, hung at the SCREEN ROOT.
  *
- * The interpreted screen gets its popups from `modal_container`'s
- * `popup_overlay` factory — one router per row, each decoding what it needs
- * from its row's payload. A factory cannot pass per-row variables and a
- * compiled row has no payload, so the compiled screen bakes its own router per
- * dropdown, given that cell's row index, popup surface and height.
- * `$open_gate` keeps only the open-state half of the shared gate: the other
- * half reads a payload that never arrives, and only a dropdown row has an
- * open-state channel at all.
+ * A compiled row has no payload to decode, so the screen bakes a router per
+ * dropdown, given that cell's row index, popup surface and height. The router
+ * follows the row's open state alone.
  *
  * At the root, not in the cell: the popup must draw over the whole screen, and
  * the one attempt to mount it inside the native dropdown's own subtree crashed
@@ -59,7 +54,6 @@ export const popupOverlay = (host: string, popups: readonly Popup[], width: numb
           collection_index: popup.address,
           size: FULL,
           $compiled: true,
-          $open_gate: '#custom_dropdown',
           $popup_texture: popup.texture,
           $popup_size: [Math.max(0, width - 16), popup.height],
           $options_size: ['100%', popup.options * OPTION_ROW_HEIGHT],

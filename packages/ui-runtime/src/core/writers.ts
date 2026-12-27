@@ -87,6 +87,15 @@ const decimalPlaces = (value: number): number => {
   return Math.max(0, (coefficient.split('.')[1] ?? '').length - Number(exponent));
 };
 
+/** The caption a slider opens on, in the author's units. */
+export function openingSliderText(min: number, max: number, defaultValue: number, step: number | undefined): string {
+  const unit = step !== undefined && step > 0 ? step : 1;
+  const stop = Math.round((Math.max(min, Math.min(max, defaultValue)) - min) / unit);
+  const decimals = Math.min(20, Math.max(...[min, max, unit].map(decimalPlaces)));
+
+  return Math.min(max, min + stop * unit).toFixed(decimals);
+}
+
 /**
  * Emit a native modal toggle → `ModalFormData.toggle`. Records the ordinal, then makes
  * the typed call.

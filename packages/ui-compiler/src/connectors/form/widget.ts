@@ -49,9 +49,10 @@ export const dropdownWidget = (node: DropdownNode, ns: string): { definition: st
   // across the screen: the screen's own popup host, so the name resolves
   // wherever the screen is mounted.
   props: { $scale: node.scale, $dropdown_area: popupHostOf(ns), ...node.mount, ...pinnedEnabled(node),
+    $opening_row: node.address + 1,
     $current_font_type: node.currentLabel?.fontType ?? 'default',
     $current_font_scale: node.currentLabel?.fontScaleFactor ?? 2,
-    $current_color: node.currentLabel?.color ?? '',
+    $current_color: node.currentLabel?.color ?? [1, 1, 1],
     $current_offset: node.currentLabel?.offset ?? [8, -4],
   },
 });

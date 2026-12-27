@@ -122,7 +122,7 @@ export interface ModalRow {
   /** Index in `custom_form`, and the `formValues` slot the answer arrives in. */
   readonly row: number;
   /** A native control the engine draws, or a value riding a label row: a live string, a visible bool, a list count, or a texture path. */
-  readonly kind: 'field' | 'text' | 'bool' | 'int' | 'texture';
+  readonly kind: 'field' | 'opening' | 'text' | 'bool' | 'int' | 'texture';
   /** Characters reserved when the row carries live text. */
   readonly length?: number;
   /** Which option the row answers for, when the element is a multiple select: one row per option. */
@@ -137,6 +137,12 @@ const NATIVE_FIELDS: ReadonlySet<string> = new Set([
   MODAL_INPUT_SLOT_TYPE,
   MODAL_INLINE_SELECT_SLOT_TYPE,
 ]);
+
+/**
+ * Fields whose text the pack can only work out after the client's first
+ * refresh. Each is followed by a row carrying the text it opens on.
+ */
+const OPENING_FIELDS: ReadonlySet<string> = new Set([MODAL_SLIDER_SLOT_TYPE, MODAL_DROPDOWN_SLOT_TYPE]);
 
 /**
  * Every row a modal tree needs, in document order.
@@ -168,6 +174,10 @@ export const allocateModal = (tree: JSX.Element, visibles: ReadonlySet<JSX.Eleme
         }
       } else if (NATIVE_FIELDS.has(type)) {
         rows.push({ element: node, row: rows.length, kind: 'field' });
+
+        if (OPENING_FIELDS.has(type)) {
+          rows.push({ element: node, row: rows.length, kind: 'opening' });
+        }
       } else if (listCapacity(node) !== undefined) {
         rows.push({ element: node, row: rows.length, kind: 'int' });
       } else if (liveTexture(node)) {

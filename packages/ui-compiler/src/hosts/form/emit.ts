@@ -1,3 +1,6 @@
+import { FULL, topLeft } from '../../faces';
+import { openingText } from '../../connectors/form/opening';
+import { MODAL_COLLECTION } from '../../connectors/form/entry';
 import {
   dropdownWidget, field, fits, inputWidget, list, look, multiSelect, popupHostOf, popupOverlay, press, pressDefs, select,
   type SelectOption, text, textDef, texture, TEXTURE_DEF, toggleWidget, visible,
@@ -175,7 +178,7 @@ const nativeField = (node: IrNode, entry: ControlEntry, ctx: Emit): ControlEntry
             : Math.max(0, node.rect.width - (node.thumbWidth ?? THUMB_WIDTH)), node.thumbHeight ?? THUMB_HEIGHT],
           $bar_size: [typeof node.native?.size?.[0] === 'string' ? '100%' : node.rect.width, node.trackHeight ?? TRACK_HEIGHT],
           $thumb_size: [node.thumbWidth ?? THUMB_WIDTH, node.thumbHeight ?? THUMB_HEIGHT],
-          ...node.valueRange === undefined ? {} : { $value_content: `${ctx.ns}.slider_value_${node.address}` },
+          $value_content: `${ctx.ns}.slider_value_${node.address}`,
         },
       }, entry, ctx);
 
@@ -251,9 +254,22 @@ export const FORM_EMIT: HostEmit = {
   // baked inside another face can already be referenced.
   assemble(root, document, ctx): void {
     for (const node of collectKind(root, 'slider')) {
-      if (node.valueRange !== undefined) {
-        document[`slider_value_${node.address}@core_ui_form_components.slider_value_label`] = sliderValueControl(node.valueRange);
-      }
+      document[`slider_value_${node.address}`] = {
+        type: 'panel',
+        size: FULL,
+        ...topLeft,
+        controls: [
+          { 'shown@core_ui_form_components.slider_value_label': node.valueRange === undefined ? {} : sliderValueControl(node.valueRange) },
+          { opening: openingText('shown', '#shown', node.address + 1, {
+            'text@core_ui_form_components.slider_value_label': {
+              bindings: [{
+                binding_type: 'collection', binding_collection_name: MODAL_COLLECTION,
+                binding_name: '#custom_text', binding_name_override: '#shown', binding_condition: 'always',
+              }],
+            },
+          }) },
+        ],
+      };
     }
 
     // A button the engine routes has no press to report, so it needs no

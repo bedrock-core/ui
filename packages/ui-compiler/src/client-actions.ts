@@ -7,7 +7,7 @@ import { compileAnimations } from './animation/compile';
 import type { IrDocument } from './ir';
 import type { Document } from './jsonui';
 import { animationPressEvent, type PressSignal } from './client-press';
-import { transitionSignals, type TransitionPlan } from './animation/transitions';
+import { staySignals, transitionSignals, type TransitionPlan } from './animation/transitions';
 import { swapControlName } from './nodes/primitives/swap';
 import type { IrNode } from './nodes/utils/types';
 import { compileReadingPages } from './reading-pages';
@@ -109,6 +109,15 @@ export function prepareClientBehavior(
 
   for (const [element, node] of nodes) {
     if (element.props.__transition !== undefined) { connect(element, node, element.props.__transition, true); }
+  }
+
+  if (transitions?.config.exit?.kind === 'slide') {
+    for (const [element, node] of nodes) {
+      const leaves = node.kind === 'button' && node.action !== 'client' && node.action !== 'close' && node.action !== 'dismiss'
+        && (node.action !== undefined || ir.collection === FORM_COLLECTION);
+
+      if (leaves && element.props.__transition === undefined && !node.pressEvents?.length) { node.pressEvents = staySignals(transitions); }
+    }
   }
 
   return (document) => {

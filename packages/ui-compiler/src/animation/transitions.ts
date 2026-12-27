@@ -46,8 +46,23 @@ export function transitionEvent(addon: string, action: string, local: boolean): 
   return 'button.' + addon + (local ? '_local_' : '_exit_') + action;
 }
 
+/** Disarms whatever an earlier press chose for the closing screen. */
+export function transitionClearEvent(addon: string): string {
+  return 'button.' + addon + '_exit_clear';
+}
+
+/** The choice of a press that closes the screen without moving it. */
+export const STAY = 'stay';
+
 export function transitionResetEvent(addon: string, action: string): string {
   return 'button.' + addon + '_reset_local_' + action;
+}
+
+/** A press with no transition of its own keeps the screen in place as it closes. */
+export function staySignals(plan: TransitionPlan): PressSignal[] {
+  if (!plan.exits.includes(STAY)) { plan.exits.push(STAY); }
+
+  return [{ event: transitionEvent(plan.addon, STAY, false), clear: transitionClearEvent(plan.addon) }];
 }
 
 export function transitionSignals(plan: TransitionPlan | undefined, action: string, local: boolean, row: boolean): PressSignal[] {
@@ -59,8 +74,24 @@ export function transitionSignals(plan: TransitionPlan | undefined, action: stri
 
   const used = local ? plan.local : plan.exits;
 
+  const exit = config.exit?.kind === 'slide' ? config.exit : undefined;
+
   return (row ? routes.actions : [action]).flatMap<PressSignal>((name) => {
     const motion = config.actions![name];
+    const at = row ? { row: routes.actions.indexOf(name) } : {};
+
+    // With an exit slide the pop moves the screen by itself, and a press only says how it differs.
+    if (!local && exit) {
+      const clear = transitionClearEvent(addon);
+
+      if (motion.kind === 'slide' && motion.direction === exit.direction && motion.distance === exit.distance) {
+        return [{ event: clear, ...at }];
+      }
+
+      if (!used.includes(name)) { used.push(name); }
+
+      return [{ event: transitionEvent(addon, name, false), clear, ...at }];
+    }
 
     // Every native pop already fades, including a selection of the current destination.
     if (!local && motion.kind === 'fade') { return []; }
@@ -69,6 +100,6 @@ export function transitionSignals(plan: TransitionPlan | undefined, action: stri
 
     if (local) { return [{ event: transitionEvent(addon, name, true), reset: transitionResetEvent(addon, name) }]; }
 
-    return [{ event: transitionEvent(addon, name, false), ...row && { row: routes.actions.indexOf(name) } }];
+    return [{ event: transitionEvent(addon, name, false), ...at }];
   });
 }

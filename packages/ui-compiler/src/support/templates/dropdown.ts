@@ -1,3 +1,4 @@
+import { openingText } from '../../connectors/form/opening';
 import type { TemplateDefinition, TemplateModule } from '../types';
 
 export default {
@@ -22,7 +23,7 @@ export default {
       '$dropdown_area|default': 'inside_header_panel',
       '$current_font_type|default': 'default',
       '$current_font_scale|default': 2,
-      '$current_color|default': '',
+      '$current_color|default': [1, 1, 1],
       '$current_offset|default': [8, -4],
       'controls': [
         {
@@ -154,46 +155,19 @@ export default {
       '$popup_texture|default': '',
       '$popup_size|default': [312, 20],
       '$options_size|default': ['100%', '100%c'],
-      '$open_gate|default': '((#type = \'modal-dropdown\') and #custom_dropdown)',
       'bindings': [
         {
           binding_type: 'collection_details',
           binding_collection_name: 'custom_form',
         },
-        {
-          binding_name: '#custom_text',
-          binding_type: 'collection',
-          binding_collection_name: 'custom_form',
-        },
-        {
-          binding_type: 'view',
-          source_property_name: '(\'%.9s\' * #custom_text)',
-          target_property_name: '#pr_header',
-        },
-        {
-          binding_type: 'view',
-          source_property_name: '(#custom_text - #pr_header)',
-          target_property_name: '#rem_hdr',
-        },
-        {
-          binding_type: 'view',
-          source_property_name: '(\'%.83s\' * #rem_hdr)',
-          target_property_name: '#raw_type',
-        },
-        {
-          binding_type: 'view',
-          source_property_name: '((\'%.82s\' * #raw_type) - (\'%.2s\' * #raw_type) - \';\')',
-          target_property_name: '#type',
-        },
+        // The open state goes straight into visibility: a view over a copied
+        // value leaves the popup showing until the client's first refresh.
         {
           binding_name: '#custom_dropdown',
           binding_type: 'collection',
           binding_collection_name: 'custom_form',
-        },
-        {
-          binding_type: 'view',
-          source_property_name: '$open_gate',
-          target_property_name: '#visible',
+          binding_name_override: '#visible',
+          binding_condition: 'always',
         },
       ],
       'controls': [
@@ -313,6 +287,16 @@ export default {
             $current_offset: '$current_offset',
           },
         },
+        {
+          opening: openingText('display_text_static', '#text', '$opening_row', {
+            ['text@' + ref('core_ui_form_components.dropdown_current_value_text_static')]: {
+              bindings: [{
+                binding_type: 'collection', binding_collection_name: 'custom_form',
+                binding_name: '#custom_text', binding_name_override: '#text', binding_condition: 'always',
+              }],
+            },
+          }),
+        },
       ],
     },
   }),
@@ -326,6 +310,9 @@ export default {
       use_anchored_offset: false,
       font_type: '$current_font_type',
       font_scale_factor: '$current_font_scale',
+      color: '$current_color',
+      localize: true,
+      property_bag: { '#text': '' },
       bindings: [
         {
           binding_name: '#dropdown_option_text',
@@ -349,7 +336,8 @@ export default {
         },
         {
           binding_type: 'view',
-          source_property_name: '(\'§r\' + $current_color + ((\'%.82s\' * #raw_opt_text) - (\'%.2s\' * #raw_opt_text) - \';\'))',
+          // The bare text cell: a prefix would stop a lang key resolving.
+          source_property_name: '((\'%.82s\' * #raw_opt_text) - (\'%.2s\' * #raw_opt_text) - \';\')',
           target_property_name: '#text',
         },
       ],

@@ -4,6 +4,7 @@ import { measureText } from '../../util/textMetrics';
 import { labelFontFields, type LabelFont } from './controlPayload';
 import { MODAL_INLINE_SELECT_SLOT_TYPE, MODAL_OPTION_SLOT_TYPE } from '../../core/fields';
 import { Option } from '../Option';
+import { safeLabelText } from '../Text';
 
 /** Host `type` tag for a per-option payload blob (decoded per-row by the RP option controls). */
 export const DROPDOWN_OPTION_TYPE = 'dropdown-option';
@@ -290,7 +291,8 @@ export function serializeSelectOption(
     fontScaleFactor: style.fontScaleFactor, // [175]
     labelX: label.x, // [258] → option_label anchored X (TS-computed alignment)
     labelY: label.y, // [341] → option_label anchored Y (vertical centering)
-    text, // [424] → #custom_radio_text (visible label; fixed cell — mid-payload group)
+    // The label is localized on the client, so a lang key travels bare: any prefix stops it resolving.
+    text: safeLabelText(text), // [424] → #custom_radio_text (visible label; fixed cell — mid-payload group)
     // --- row fields ---
     height: style.height, // [507] (legacy flow row height, unused)
     background: style.background, // [590] idle option face

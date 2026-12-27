@@ -6,7 +6,8 @@ import { visiblesAt } from '../../core/ir';
 import type { CompiledSnapshot } from '../../core/render/screens';
 import { serializeProps } from '../../core/payload';
 import { FLAG_OFF, FLAG_ON } from './contract';
-import { emitLabel } from '../../core/writers';
+import { emitLabel, openingSliderText } from '../../core/writers';
+import { openingOptionText } from '../../components/Dropdown';
 import { allocateModal, type ModalRow } from './allocate';
 import { debugDiff } from './debug';
 import { textValue } from './runtime';
@@ -81,6 +82,23 @@ const writerProps = (props: JSX.Props): SerializableProps => Object.fromEntries(
     typeof entry[1] === 'string' || typeof entry[1] === 'number' || typeof entry[1] === 'boolean'),
 );
 
+/** What a slider or a dropdown shows before the client's first refresh. */
+function openingText({ type, nativeArgs, props }: JSX.Element): string {
+  if (type !== MODAL_SLIDER_SLOT_TYPE) {
+    return openingOptionText(nativeArgs, props.children);
+  }
+
+  const number = (key: string, fallback: number): number => {
+    const value = nativeArgs?.[key];
+
+    return typeof value === 'number' ? value : fallback;
+  };
+
+  const min = number('min', 0);
+
+  return openingSliderText(min, number('max', 1), number('defaultValue', min), number('step', 0));
+}
+
 /**
  * Write one row, through the component's own writer so the ordinal bookkeeping
  * is the writers' throughout.
@@ -97,6 +115,12 @@ function writeRow(row: ModalRow, form: ModalFormData, context: ModalSerializatio
 
   if (row.kind === 'text') {
     emitLabel(textValue(element, row.length ?? 0), form, context);
+
+    return;
+  }
+
+  if (row.kind === 'opening') {
+    emitLabel(openingText(element), form, context);
 
     return;
   }

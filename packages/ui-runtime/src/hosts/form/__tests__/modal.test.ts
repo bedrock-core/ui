@@ -265,12 +265,14 @@ describe('presenting a compiled modal', () => {
 
     const rows = __lastModalForm()?.rows ?? [];
 
-    expect(rows.map(row => row.kind)).toEqual(['toggle', 'slider', 'textField', 'dropdown']);
+    expect(rows.map(row => row.kind)).toEqual(['toggle', 'slider', 'label', 'textField', 'dropdown', 'label']);
+    // A slider and a dropdown each send the text they open on.
+    expect([rows[2]?.label, rows[5]?.label]).toEqual(['7', 'Normal']);
 
     // Bare everywhere the pack already knows the field's look — and NOT on the
     // slider, which the engine's own factory builds from its row and which
     // therefore has to be told the box the build solved for it.
-    expect(rows.filter(row => row.kind !== 'slider').every(row => row.label === '')).toBe(true);
+    expect(rows.filter(row => row.kind !== 'slider' && row.kind !== 'label').every(row => row.label === '')).toBe(true);
     expect(rows.find(row => row.kind === 'slider')?.label).not.toBe('');
   });
 

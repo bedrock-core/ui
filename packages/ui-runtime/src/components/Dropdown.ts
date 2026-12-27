@@ -1,3 +1,4 @@
+import { safeLabelText } from './Text';
 import { CANONICAL_SCREEN } from '@bedrock-core/flexbox';
 import { isModalForm } from '../core/guards';
 import { ModalFormError, type Writer } from '../core/types';
@@ -66,9 +67,9 @@ export interface DropdownProps extends FormControlBase, StateBackgroundProps {
   optionAlign?: 'left' | 'center' | 'right';
   // --- Closed-box current-value label (live-updates via native #dropdown_option_text) ---
   /**
-   * Color code prefix for the closed-box current-value text (e.g. `'§0'`). Prepended to
-   * the decoded option text RP-side, so styling matches the rest of the system's `§`-code
-   * convention. Default `''` (renders the label's own white).
+   * Color code for the closed-box current-value text (e.g. `'§0'`). Compiled to the
+   * label's own color, so an option that is a lang key still resolves. One color code
+   * only; formatting codes fail the build. Default `''` (white).
    */
   currentColor?: string;
   /** Current-value label font family. Defaults to `'mojangles'`. */
@@ -154,8 +155,8 @@ const nativeDropdown = ({
       // Closed-box current-value label fields (RP-decoded, appended right after popupHeight so
       // they keep FIXED offsets: currentColor [1439], currentFontType [1522], currentFontScale
       // [1605], currentX [1688], currentY [1771]). The RP decodes the selected option TEXT out
-      // of #dropdown_option_text, then styles it with these cell-level fields — color rides as
-      // a §-code prefix (system convention), font/scale drive the label, and x/y position it
+      // of #dropdown_option_text, then styles it with these cell-level fields — color and
+      // font/scale drive the label, and x/y position it
       // from the closed box's left-middle frame ([1,1] + top_left anchored offset).
       currentColor: currentColor ?? '',
       currentFontType: currentLabelFont.fontType,
@@ -184,6 +185,15 @@ export const Dropdown: FunctionComponent<DropdownProps> = (props: DropdownProps)
   useMechanism('Dropdown');
 
   return nativeDropdown(props);
+};
+
+/** The text of the option a dropdown opens on, as its popup row carries it. */
+export const openingOptionText = (nativeArgs: JSX.Element['nativeArgs'], children: JSX.Props['children']): string => {
+  const defaults = { ...fallbackGroupDefaults(), background: UNSTYLED_TEXTURE, backgroundHover: UNSTYLED_TEXTURE, backgroundSelected: UNSTYLED_TEXTURE };
+  const options = optionElements(children).map(el => readOption(el, defaults));
+  const selected = options.find(option => option.value === nativeArgs?.defaultValue) ?? options[0];
+
+  return safeLabelText(selected?.text ?? '');
 };
 
 /** Serializes a `modal-dropdown` into the native modal dropdown control. */

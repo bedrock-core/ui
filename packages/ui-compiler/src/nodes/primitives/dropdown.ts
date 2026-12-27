@@ -22,7 +22,7 @@ export interface DropdownNode extends FieldBase {
   /** The label of the option the build started on. */
   text: string;
   /** Closed-value typography and placement, as resolved by the runtime component. */
-  currentLabel?: { fontType: string; fontScaleFactor: number; color: string; offset: [number, number] };
+  currentLabel?: { fontType: string; fontScaleFactor: number; color: readonly [number, number, number]; offset: [number, number] };
   /**
    * The popup, baked for the OVERLAY the host emits at the screen root.
    *
@@ -48,6 +48,32 @@ export const currentOptionLabel = (element: JSX.Element): string => {
   return current === undefined ? value : str(current.props.label, value);
 };
 
+/** What each color code draws, 0 to f, as the client's own palette has it. */
+const CODE_COLORS = [
+  0x000000, 0x0000aa, 0x00aa00, 0x00aaaa, 0xaa0000, 0xaa00aa, 0xffaa00, 0xaaaaaa,
+  0x555555, 0x5555ff, 0x55ff55, 0x55ffff, 0xff5555, 0xff55ff, 0xffff55, 0xffffff,
+] as const;
+
+/**
+ * A color code as the label's own color.
+ *
+ * The closed box draws its option through a localized label, and a lang key
+ * with a code in front of it no longer resolves.
+ */
+const codeColor = (code: string): readonly [number, number, number] => {
+  if (code === '') { return [1, 1, 1]; }
+
+  const digit = /^§([0-9a-f])$/.exec(code)?.[1];
+
+  if (digit === undefined) {
+    throw new Error(`Dropdown currentColor takes one color code from §0 to §f, not "${code}".`);
+  }
+
+  const color = CODE_COLORS[parseInt(digit, 16)];
+
+  return [(color >> 16) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255];
+};
+
 export const dropdownDefinition: NodeDefinition<DropdownNode> = {
   kind: 'dropdown',
   types: [MODAL_DROPDOWN_SLOT_TYPE],
@@ -67,7 +93,7 @@ export const dropdownDefinition: NodeDefinition<DropdownNode> = {
       currentLabel: {
         fontType: str(element.props.currentFontType, 'default'),
         fontScaleFactor: num(element.props.currentFontScale, 2),
-        color: str(element.props.currentColor),
+        color: codeColor(str(element.props.currentColor)),
         offset: [num(element.props.currentX, 8), num(element.props.currentY, -4)],
       },
       // `popupHeight` is `Dropdown`'s own computation (rows x 17 + the fused

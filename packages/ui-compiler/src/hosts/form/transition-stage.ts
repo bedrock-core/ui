@@ -1,12 +1,14 @@
 import type { ScreenMotion } from '@bedrock-core/ui-runtime';
 import { ContainerScreenError, transitionTitle } from '@bedrock-core/ui-runtime/compile';
-import { transitionEvent, transitionResetEvent, type TransitionPlan } from '../../animation/transitions';
+import { STAY, transitionClearEvent, transitionEvent, transitionResetEvent, type TransitionPlan } from '../../animation/transitions';
 import { swap } from '../../faces/utils/swap';
 import type { AnimationReference, Control, ControlEntry, Document, Measure } from '../../jsonui';
 
 type Pair = [Measure, Measure];
 const full: Pair = ['100%', '100%'];
 const origin: Pair = [0, 0];
+/** How far `common.screen_exit_animation_pop_offset` moves a screen's content to the right. */
+const VANILLA_POP = '25%';
 const playback = { propagate_alpha: true, disable_anim_fast_forward: true };
 
 function buffers(side: 'top' | 'bottom' | 'left' | 'right'): ControlEntry[] {
@@ -41,6 +43,18 @@ function displacement(motion: ScreenMotion, incoming = false): Pair {
   const delta = !negative ? distance : typeof distance === 'number' ? -distance : '-' + distance;
 
   return direction === 'left' || direction === 'right' ? [delta, 0] : [0, delta];
+}
+
+/** `a - b` for offsets that may mix pixels and percentages. */
+function less(a: Measure, b: Measure): Measure {
+  const percent = (value: Measure): number => typeof value === 'number' ? 0 : parseFloat(value);
+  const pixels = (value: Measure): number => typeof value === 'number' ? value : 0;
+  const share = percent(a) - percent(b);
+  const fixed = pixels(a) - pixels(b);
+
+  if (!share) { return fixed; }
+
+  return share + '%' + (fixed ? (fixed < 0 ? ' - ' : ' + ') + Math.abs(fixed) + 'px' : '');
 }
 
 function halfway(a: Measure, b: Measure): Measure {
@@ -133,7 +147,9 @@ function localResize(
 }
 
 /** The stage owns the only screen exit clock. Input-specific motion never submits or ends a form. */
-export function transitionPages(router: Document, plan: TransitionPlan, prefix: string, title: string, cell: string): { key: string; page: Control }[] {
+export function transitionPages(
+  router: Document, plan: TransitionPlan, prefix: string, title: string, cell: string, inContent = false,
+): { key: string; page: Control }[] {
   const { config, routes, addon } = plan;
   const ns = router.namespace;
   const push = config.duration ?? '$transition_time_push';
@@ -160,13 +176,30 @@ export function transitionPages(router: Document, plan: TransitionPlan, prefix: 
     from: incoming ? displacement(motion, true) : origin, to: incoming ? origin : displacement(motion),
     ...event && { play_event: event },
   });
-  const close = config.exit?.kind === 'slide' ? define('close', offset(config.exit, false, 'button.menu_exit')) : undefined;
+  // The pop slides the screen out in its exit direction, so a press never moves the
+  // button under the pointer. A press that leaves another way arms a layer holding
+  // the difference, which plays on the same pop.
+  const exit = config.exit?.kind === 'slide' ? config.exit : undefined;
+  const leaving = exit && offset(exit, false, 'screen.exit_pop');
+  // Screen content also rides vanilla's pop offset, so a window there adds only what is left of the exit.
+  const close = exit && leaving && (inContent
+    ? define('close_content', { ...leaving, to: [less(displacement(exit)[0], VANILLA_POP), displacement(exit)[1]] })
+    : define('close', leaving));
   const layers: Control[] = [];
 
   for (const action of plan.exits) {
-    const motion = config.actions![action];
+    const motion = action === STAY ? undefined : config.actions![action];
 
-    if (motion.kind === 'slide') {
+    if (exit && leaving) {
+      const [x, y] = motion && motion.kind !== 'resize' ? displacement(motion) : origin;
+      const [exitX, exitY] = displacement(exit);
+      const armed = { resettable: true, reset_event: transitionClearEvent(addon) };
+      const go = define('leave_' + action + '_go', { ...leaving, ...armed, to: [less(x, exitX), less(y, exitY)] });
+
+      layers.push({ offset: define('leave_' + action, {
+        ...leaving, ...armed, duration: 0.01, from: origin, to: origin, play_event: transitionEvent(addon, action, false), next: go,
+      }) });
+    } else if (motion?.kind === 'slide') {
       layers.push({ offset: define('leave_' + action, offset(motion, false, transitionEvent(addon, action, false))) });
     }
   }
@@ -259,6 +292,15 @@ export function transitionPages(router: Document, plan: TransitionPlan, prefix: 
         controls: [
           { stage: { type: 'panel', size: full, ...playback, animation_reset_name: 'screen_animation_reset', anims: [fadeOut], controls: [content] } },
           { ['cursor@' + ns + '.' + addon + '_cursor']: {} },
+          // Escape and the controller's back button leave the default way, whatever was armed before.
+          ...close
+            ? [{ cancel_observer: {
+              type: 'button', size: [0, 0], consume_event: false, focus_enabled: false,
+              button_mappings: [{
+                from_button_id: 'button.menu_cancel', to_button_id: transitionClearEvent(addon), mapping_type: 'global', consume_event: false,
+              }],
+            } } satisfies ControlEntry]
+            : [],
         ],
       };
 

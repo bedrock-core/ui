@@ -264,6 +264,17 @@ describe("a modal's native controls", () => {
     expect(items[1].indexOf('s:Beta')).toBe(424);
   });
 
+  it('sends a lang key bare and guards a label that starts with a digit', () => {
+    const form = new FakeModalForm();
+
+    emit(el(lowerField(Dropdown, { name: 'm', children: ddOpts(['pack.option', '10']) })), form, modalCtx());
+
+    const [key, digit] = itemsArg(form, 'dropdown');
+
+    expect(key.slice(424, 438)).toBe('s:pack.option;');
+    expect(digit.slice(424, 431)).toBe('s:§r10;');
+  });
+
   // Inline-select (radio / toggle-button) reuses the native dropdown() call. Options are now
   // `Option` CHILDREN whose flex geometry (filled by the layout phase — simulated here by
   // setting jsonUI* on the built option element) is packed into each blob AFTER the bullet fields:

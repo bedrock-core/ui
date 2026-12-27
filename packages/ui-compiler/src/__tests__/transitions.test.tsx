@@ -101,9 +101,12 @@ describe('screen transitions', () => {
     expect(routes['#route_' + menu.title + '__window_resize_small']).toBeDefined();
     expect(routes['#route_' + menu.title + '__window_home_full']).toBeUndefined();
     expect(router.transition_0_exit).toMatchObject({ play_event: 'screen.exit_pop', end_event: 'screen.exit_end' });
-    expect(router.transition_0_close).toMatchObject({ play_event: 'button.menu_exit', to: ['25%', 0] });
+    expect(router.transition_0_close).toMatchObject({ play_event: 'screen.exit_pop', to: ['25%', 0] });
     expect(router.transition_0_entrance).toMatchObject({ from: ['25%', 0], to: [0, 0] });
-    expect(router.transition_0_leave_next).toMatchObject({ play_event: 'button.travel_exit_next', to: [0, '-25%'] });
+    // A press arms its way out; the pop plays it, less the exit slide every pop already makes.
+    expect(router.transition_0_leave_next).toMatchObject({ play_event: 'button.travel_exit_next', from: [0, 0], to: [0, 0] });
+    expect(router.transition_0_leave_next_go).toMatchObject({ play_event: 'screen.exit_pop', to: ['-25%', '-25%'] });
+    expect(router.transition_0_leave_resize_go).toMatchObject({ play_event: 'screen.exit_pop', to: ['-25%', 0] });
     expect(router.transition_0_arrive_next).toMatchObject({ from: [0, '25%'], to: [0, 0] });
     expect(router.transition_0_resize_full).toMatchObject({ from: ['100%', '100%'], to: ['50% + 160px', '50% + 105px'] });
     expect(router.transition_0_arrive_resize_small).toMatchObject({ from: (router.transition_0_resize_full as Control).to, to: [320, 210] });
@@ -186,7 +189,7 @@ describe('screen transitions', () => {
       }
     }
 
-    expect(router.transition_0_leave_next).toMatchObject({ play_event: 'button.travel_exit_next', resettable: false });
+    expect(router.transition_0_leave_next).toMatchObject({ play_event: 'button.travel_exit_next', reset_event: 'button.travel_exit_clear' });
     expect(router.transition_0_exit).toMatchObject({ end_event: 'screen.exit_end' });
   });
 
@@ -340,7 +343,10 @@ describe('screen transitions', () => {
     expect(link.table?.actions).toEqual([{ to: 'travel:other', transition: 'next' }]);
     expect(JSON.stringify(modal.document)).toContain('button.travel_exit_next');
     expect(JSON.stringify(transitionHook?.document)).toContain('"custom_form":"@travel__forms.transition_selector"');
-    expect((router.transition_selector as Control).property_bag!['#route_' + modal.title]).toBeDefined();
+    expect((router.transition_selector as Control).property_bag!['#route_' + modal.title]).toBeUndefined();
+    // Vanilla's pop already carries screen content the whole exit distance.
+    expect(Object.entries(router).find(([name]) => name.endsWith('_close_content'))?.[1]).toMatchObject({ to: [0, 0] });
+    expect(JSON.stringify(router.travel_title_selector)).toContain('#route_' + modal.title);
   });
 
   it('binds per-row actions to the collection tag without parsing a label or icon', () => {

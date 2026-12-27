@@ -18,6 +18,7 @@ export const routerNamespaceOf = (addon: string): string => `${addon}__forms`;
 /** What the router needs to know about a compiled screen. */
 export interface RoutedFormScreen {
   readonly name: string;
+  readonly kind?: 'action' | 'modal';
   /** The JSON UI namespace the screen was emitted into: `<addon>_<name>`. */
   readonly namespace: string;
   readonly hasBackdrop: boolean;
@@ -37,7 +38,7 @@ export interface PlacedDocument {
 export interface FormRouting {
   /** Additive vanilla mount and identical shared properties across addon builds. */
   readonly hook: PlacedDocument;
-  /** Sibling of the vanilla moving content, only present for animated forms. */
+  /** Sibling of the vanilla moving content, only present for animated action forms. */
   readonly transitionHook?: PlacedDocument;
   /** The addon's router: selectors and screen cells created only while selected. */
   readonly router: Document;
@@ -116,6 +117,7 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
   const embedded: Route[] = [];
   const animated: Route[] = [];
   const plans = new Map<string, string>();
+  let windows = 0;
 
   for (const screen of [...screens].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
     if (seen.has(screen.name)) {
@@ -144,15 +146,21 @@ export const formRouter = (screens: readonly RoutedFormScreen[], addon: string):
 
       plans.set(signature, prefix);
 
-      for (const { key: route, page } of transitionPages(router, screen.transitions, prefix, key, namespace + '.' + cell)) {
+      for (const { key: route, page } of transitionPages(router, screen.transitions, prefix, key, namespace + '.' + cell, screen.kind === 'modal')) {
         if (titles.has(route)) { throw new ContainerScreenError('Duplicate transition title ' + route); }
 
         titles.add(route);
-        const id = 'window_' + animated.length;
+        const id = 'window_' + windows++;
 
-        router[id + '@' + namespace + '.transition_frame'] = { $transition_page: namespace + '.page_' + id };
         router['page_' + id] = page;
-        animated.push({ key: route, id, cell: namespace + '.' + id });
+
+        // A modal on the base screen loses its first action, so it stays in the screen content.
+        if (screen.kind === 'modal') {
+          standalone.push({ key: route, id, cell: namespace + '.page_' + id });
+        } else {
+          router[id + '@' + namespace + '.transition_frame'] = { $transition_page: namespace + '.page_' + id };
+          animated.push({ key: route, id, cell: namespace + '.' + id });
+        }
       }
     } else {
       if (screen.marker === undefined) { titles.add(key); }
